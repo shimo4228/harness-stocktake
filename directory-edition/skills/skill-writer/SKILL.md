@@ -177,7 +177,7 @@ is bad.
   full edition's `skill-health` skill has a scanner for it)
 - Whether rule wiring is needed (one line in an always-loaded rule, such as a planning or skills
   rule). It is needed only when reliability is required
-- Publish through your publish/sync step
+- Publishing stays with the author: name the harness's publish/sync step, if it has one, in the hand-back, and leave running it to the author
 
 ## 7. ⏸ Author read-through GO
 

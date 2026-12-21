@@ -2,13 +2,13 @@
 
 # harness-stocktake
 
-Claude Code のハーネス全体（skill・rules・agent・hook・CLAUDE.md・ADR・設定ファイル）を、1 本のレポートと 1 回の承認で監査して片付けます。ファイルをまたいで整える点検で、変えるのは承認したものだけです。
+Claude Code のハーネス全体（skill・rules・agent・hook・CLAUDE.md・ADR・設定ファイル）を、1 本のレポートと 1 回の承認で監査して片付けます。ファイルをまたいで整える点検で、修正は承認を待ってから入ります。
 
 **導入:** `claude plugin install harness-stocktake --marketplace shimo4228/harness-stocktake`<br>
-**最初の実行:** `claude` を開いて `/harness-stocktake:harness-stocktake --dry-run` と打ちます（読むだけで、書くのは Markdown のレポート 1 本です）。<br>
+**最初の実行:** `claude` を開いて `/harness-stocktake:harness-stocktake --dry-run` と打ちます。レポートを出したところで止まり、指摘は 1 件も反映しません。<br>
 **見つけるもの:** `/doctor` が拾い残すものです。古くなった参照、ファイル間の矛盾、もう無いスクリプトにつながった hook、skill と同じことを繰り返す rule。
 
-7 つの監査が並列に走り、指摘は 1 本のレポートにまとまるので、まとめて一度に承認できます。承認するまで何も変わりません。承認すると変更がブランチに入るので、それをマージします。
+7 つの監査が並列に走り、指摘は 1 本のレポートにまとまるので、まとめて一度に承認できます。レポートを承認するまで、指摘は 1 件も反映されません。承認した変更はブランチに入り、何をしたかが報告されます。その報告に GO を返すと、ブランチが fast-forward だけでマージされます。
 
 ## 最初の 3 分
 
@@ -55,7 +55,7 @@ Claude Code が Artifact を出せる環境（たとえば Claude のデスク�
 ## 読むもの・書くもの・送るもの
 
 - **読む**: 監査するハーネスのファイルです。`~/.claude`（または `--project` の repo）の skill、rules、agent、`settings.json` の hook とそれが呼ぶスクリプト、`CLAUDE.md`、`AGENTS.md`、ADR、`README.md`、設定ファイル。`~/.claude` を監査するときは、`~/.claude/metrics/` の利用ログ（あれば）と、`~/.claude.json` と `~/.claude/.mcp.json` にある MCP サーバーの名前も読みます。
-- **書く**: `--dry-run` では、監査先フォルダの中の実行フォルダ `.notes/stocktake/<date>/` だけです。`--dry-run` なしでは、承認のあとに git の worktree とブランチ `stocktake/<date>` を作り、監査ごとに 1 コミットします。skill・rules・agent・hook・rules-distill の監査は、判定の履歴を監査先のハーネスに残します。場所は `~/.claude`（または repo の `.claude/`）の下の `stocktake/<audit>.json` で、そのブランチにコミットされます。context-sync は履歴を残しません。repo-asset-stocktake は、`--project` の実行でも、監査先の repo の `stocktake/<date>` ブランチに `.repo-asset-stocktake.json` を書きます。自分でマージすることはなく、マージは利用者が行います。
+- **書く**: `--dry-run` では、監査先フォルダの中の実行フォルダ `.notes/stocktake/<date>/` だけです。`--dry-run` なしでは、承認のあとに git の worktree とブランチ `stocktake/<date>` を作り、監査ごとに 1 コミットします。skill・rules・agent・hook・rules-distill の監査は、判定の履歴を監査先のハーネスに残します。場所は `~/.claude`（または repo の `.claude/`）の下の `stocktake/<audit>.json` で、そのブランチにコミットされます。context-sync は履歴を残しません。repo-asset-stocktake は、`--project` の実行でも、監査先の repo の `stocktake/<date>` ブランチに `.repo-asset-stocktake.json` を書きます。完了報告に GO を返すと、そのブランチを既定のブランチへ fast-forward だけでマージし、git が追跡していないファイルへの承認済みの変更をその場で反映します。反映前のコピーは実行フォルダに `.before` として残ります。
 - **動かす**: `git`、`python3`（標準ライブラリだけ）、2 つの監査のスクリプト用の `uv run`、そして 2 つのチェックのための子の `claude -p` セッションです。子の 1 つは、各 skill を一覧に載せるコストを見る `/skill-doctor` です。もう 1 つは、rule が無くてもモデルがすでにその rule の求めることをしているかを、新しいセッションで確かめる検査です。どちらの子も hook を切り、MCP サーバーを使わず、ファイルの書き込み・ネットワークからの取得・シェルの実行ができるツールを持たずに動きます。
 - **送る**: テレメトリは送りません。ネットワークに出るのは 2 つです。1 つは skill-stocktake が、skill に書かれた公開の http(s) URL がまだ開けるかを、URL ごとに 1 回の GET で確かめることです（タイムアウト 10 秒、本文は読まず、プライベートアドレスとローカルアドレスは飛ばします）。もう 1 つは、監査のスクリプトを初めて `uv run` するときに PyPI からパッケージを取ってくることです（各 `uv.lock` で固定した開発ツールと、固定していないビルドバックエンドの `hatchling`）。ほかに、自分で選んだときだけ起きるものが 2 つあります。`--unattended` では、締めの数行を指定した通知コマンドに渡します。Claude のデスクトップアプリでは、レポートは非公開の Artifact ページにも載ります。
 
@@ -90,7 +90,7 @@ harness-stocktake は 10 個の skill からなる Claude Code の plugin です
 | `assets` | repo-asset-stocktake | 使い手がいなくなった設定・スクリプト・ドキュメント |
 | `rules` | rules-stocktake | rules: 毎セッション読み込まれることで生じるコスト、古さ、冗長さ |
 
-それぞれ単独でも動かせます（例: `/harness-stocktake:skill-stocktake`）。
+それぞれ単独でも動かせます（例: `/harness-stocktake:skill-stocktake`）。レポート、承認、ブランチの流れは同じです。例外は単独で動かした `context-sync` で、既存のドキュメントは確認なしで編集し（記録は `git diff`）、ファイルを新しく作る前に一度だけ確認します。
 
 ### 引数
 

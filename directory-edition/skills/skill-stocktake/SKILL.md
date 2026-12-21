@@ -51,7 +51,9 @@ Run BEFORE any LLM judgment. These checks never ride on per-item attention:
 2. **Ledger hygiene** — for every `<ledger>` entry: the path must exist on disk and
    the key must follow the canonical rule below. Dedup violations (same path under two
    keys → keep the canonical key, delete the duplicate). Entries whose path no longer
-   exists are removed (note them in the report as retired-from-disk).
+   exists are removed (note them in the report as retired-from-disk). These fixes are written
+   with the ledger on the apply branch (Phase 5); before the author's approval the ledger file
+   stays as it is.
 3. **Existence before judgment** — a skill that fails the existence check never reaches
    Phase 2. Do not let an LLM assign Keep to a file that is not there.
 4. **Ownership before judgment** — the same skill-health run reports `external`: skills
