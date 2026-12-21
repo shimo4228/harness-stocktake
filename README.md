@@ -2,13 +2,13 @@
 
 # harness-stocktake
 
-Audit and clean up your whole Claude Code harness (skills, rules, agents, hooks, CLAUDE.md, ADRs and configs) in one report and one approval: a hygiene pass across files that changes only what you approve.
+Audit and clean up your whole Claude Code harness (skills, rules, agents, hooks, CLAUDE.md, ADRs and configs) in one report and one approval: a hygiene pass across files whose fixes wait for your approval.
 
 **Install:** `claude plugin install harness-stocktake --marketplace shimo4228/harness-stocktake`<br>
-**First run:** open `claude` and type `/harness-stocktake:harness-stocktake --dry-run` (reads only, writes one Markdown report).<br>
+**First run:** open `claude` and type `/harness-stocktake:harness-stocktake --dry-run`. It stops at the report and applies none of its findings.<br>
 **What it finds:** what `/doctor` leaves behind: stale references, contradictions between files, hooks wired to scripts that are gone, rules that repeat a skill.
 
-Seven audits run in parallel, and their findings land in one report you can approve in one go. Nothing changes until you approve; then the changes go onto a branch, and you merge it.
+Seven audits run in parallel, and their findings land in one report you can approve in one go. No finding is applied before you approve the report. The approved changes go onto a branch, and the run shows you what it did. The branch is merged, fast-forward only, when you answer that with a go-ahead.
 
 ## The first three minutes
 
@@ -56,7 +56,7 @@ Checks that need usage history (which skills you never use) read a usage log onl
 ## What it reads, writes and sends
 
 - **Reads** the files of the harness it audits: `~/.claude` (or the `--project` repo) — skills, rules, agents, `settings.json` hooks and the scripts they call, `CLAUDE.md`, `AGENTS.md`, ADRs, `README.md`, configs. Auditing `~/.claude`, it also reads usage logs under `~/.claude/metrics/` if present, and the MCP server names in `~/.claude.json` and `~/.claude/.mcp.json`.
-- **Writes** with `--dry-run`: only the run folder `.notes/stocktake/<date>/` inside the audited folder. Without `--dry-run`, after you approve: a git worktree and a branch `stocktake/<date>` with one commit per audit. The skill, rules, agent, hook and rules-distill audits keep their verdict history in the audited harness, `stocktake/<audit>.json` under `~/.claude` (or the repo's `.claude/`), committed on that branch; context-sync keeps none. repo-asset-stocktake writes `.repo-asset-stocktake.json` into the audited repo on the `stocktake/<date>` branch, in `--project` runs too. It never merges; you do.
+- **Writes** with `--dry-run`: only the run folder `.notes/stocktake/<date>/` inside the audited folder. Without `--dry-run`, after you approve: a git worktree and a branch `stocktake/<date>` with one commit per audit. The skill, rules, agent, hook and rules-distill audits keep their verdict history in the audited harness, `stocktake/<audit>.json` under `~/.claude` (or the repo's `.claude/`), committed on that branch; context-sync keeps none. repo-asset-stocktake writes `.repo-asset-stocktake.json` into the audited repo on the `stocktake/<date>` branch, in `--project` runs too. After your go-ahead on the completion report, it merges that branch into your default branch (fast-forward only) and applies in place the approved changes to files git does not track, keeping a `.before` copy of each in the run folder.
 - **Runs** `git`, `python3` (standard library only), `uv run` for two audits' scripts and, for two checks, a child `claude -p` session: `/skill-doctor` for what each skill's listing costs, and a probe that checks in fresh sessions whether the model already does what a rule asks without the rule. Both children run with hooks off, no MCP servers, and no tools that write, fetch or reach the shell.
 - **Sends** no telemetry. Two things reach the network: skill-stocktake checks that the public http(s) URLs your skills name still resolve, with one GET per URL (10-second timeout, the body is not read, private and local addresses are skipped); and the first `uv run` of an audit's scripts downloads packages from PyPI (the dev tools pinned in each `uv.lock`, plus the `hatchling` build backend, which is not pinned). Two more you opt into: with `--unattended`, the closing lines go to the notifier command you name; in the Claude desktop app, the report is also published as a private Artifact page.
 
@@ -91,7 +91,7 @@ harness-stocktake is a Claude Code plugin of ten skills: `skills/harness-stockta
 | `assets` | repo-asset-stocktake | configs, scripts and docs whose consumer is gone |
 | `rules` | rules-stocktake | rules: what each costs by being loaded every session, staleness, redundancy |
 
-Each runs alone too, for example `/harness-stocktake:skill-stocktake`.
+Each runs alone too, for example `/harness-stocktake:skill-stocktake`, with the same report, approval and branch. `context-sync` is the exception when you run it alone: it edits existing documents without asking, with `git diff` as the record, and asks once before it creates a file.
 
 ### Arguments
 
