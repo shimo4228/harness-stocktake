@@ -43,8 +43,7 @@ find <harness>/skills -name SKILL.md -newermt "$(jq -r .evaluated_at "<ledger>")
 Run BEFORE any LLM judgment. These checks never ride on per-item attention:
 
 1. **skill-health scan** — dangling references / missing artifacts across the library
-   (run its scanner per the `skill-health` skill's SKILL.md when it is installed next to this
-   one; otherwise do the same three checks — paths a SKILL.md names that do not exist, skill
+   (three checks — paths a SKILL.md names that do not exist, skill
    names it points to that are not installed, skill directories that are symlinks — with
    Glob / Grep / Read). Mandatory, not optional: this is the structural layer of Curate — code enumerates the debt,
    judgment decides — and judgment-owned checks let exactly these defects through.
@@ -76,61 +75,26 @@ Enumerate skill definition files with Glob (no script needed):
 **Canonical ledger keys**: one key per skill directory name, matching the path on disk.
 A rule or skill referencing a name in prose does NOT make it a skill.
 
-**Usage evidence** (parent-owned; batch agents never see it) is unmeasured in this edition. The
-full edition counts deliberate use with a script, and the corrections that decide whether the
-number means anything (the event-type split, the sandbox exclusions, the real-span label) live in
-that script. Render usage as `—` and say so up front. **Never render it as 0** — unmeasured and
-unused are different facts — and do not count the log with a one-liner instead: one skill showed
-2 apparent uses and 0 after correction.
+**Usage evidence** (parent-owned; batch agents never see it) is unmeasured in this edition:
+a count of deliberate use means something only after corrections (the event-type split, the
+sandbox exclusions, the real-span label) that a one-line count does not make. Render usage as `—`
+and say so up front. **Never render it as 0** — unmeasured and unused are different facts — and do
+not count the log with a one-liner instead: one skill showed 2 apparent uses and 0 after
+correction.
 
 **Reference-URL evidence** (parent-owned for the same reason, plus one of its own: Phase 2
 runs batch agents *in parallel*, and `fetch named URLs` inside each of them is a burst
-against the same hosts — the pattern rate limiters punish). The checker belongs to the
-`skill-health` skill of the full edition, which this edition does not ship, so the URLs are `n/a`
-evidence: say in the report that they were not checked. *Unchecked* is not *fine*, and it is not
-*dead* either.
+against the same hosts — the pattern rate limiters punish). This edition has no URL checker,
+so the URLs are `n/a` evidence: say in the report that they were not checked. *Unchecked* is not
+*fine*, and it is not *dead* either.
 
-**Residency-cost evidence** (parent-owned, once per audit). The substrate's own
-report is the only instrument that measures what a skill's *listing line* costs every
-turn. Run it from the parent, once,
-from the repo cwd when project skills are in scope:
-
-```bash
-claude -p "/skill-doctor" --strict-mcp-config < /dev/null \
-  --settings '{"disableAllHooks":true,"permissions":{"deny":["Bash","Agent","Workflow","ToolSearch","ScheduleWakeup","WebFetch","WebSearch","Write","Edit"]}}'
-```
-
-The child keeps every setting source, because the listing it reports has to be the one
-real sessions carry — user, project and plugin skills all count. What it runs is
-contained: `disableAllHooks` from `--settings` outranks project and local settings, so a
-hook planted in the audited repo's `.claude/settings.json` stays off; the deny list
-removes the tools that reach the shell, subagents, the network or files; and
-`--strict-mcp-config` keeps the user's MCP servers out (measured on Claude Code 2.1.302,
-2026-10-18: a planted `SessionStart` hook fired in the bare call and stayed silent with
-these flags, and the two listings matched). It prints a text table (no JSON; Claude Code ≥ 2.1.269, as-of 2026-09-15 —
-the report is substrate-owned, so when its printed legend and this section disagree,
-the legend wins). Transcribe per skill:
-
-- `context` — tokens the skill's listing line adds to the system prompt every turn.
-  `-` means not in the listing (`disable-model-invocation: true`, or not loaded) and
-  costs nothing. This is the residency cost; nothing else in the harness measures it.
-- `uses` / `last used` — the substrate's count, with its window unlabelled (rows whose
-  `last used` is far outside 7 days still carry counts, so read it as cumulative). It
-  includes the sandbox child sessions `usage_stats` corrects out, so it is a
-  **cross-check** for the deliberate-use column, never its replacement. Where the two
-  disagree beyond what the sandbox correction explains, say so in the report; do not
-  average them.
-- `7d tokens` — tokens attributed to sessions that loaded the skill's body over the
-  last 7 days. Reference only.
-- The "loaded but never invoked" list — a cross-check against Phase 4's
-  description-audit candidates, which come from Phase 2 quotes joined with
-  `usage_stats` deliberate use. A skill on this list but not among the candidates
-  (or the reverse) is a disagreement to report, not a candidate to add.
-
-`Skill usage reports are not available on this connection.` means feature-flag
-fetching is off (`DISABLE_TELEMETRY`, `DO_NOT_TRACK`,
-`CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC`, or a third-party provider): render
-`context` as `—` (unmeasured) and say so up front.
+**Residency-cost evidence** is unmeasured in this edition. Claude Code's own `/skill-doctor`
+report is the only instrument that measures what a skill's *listing line* costs every turn, and
+this edition stays inside the session it was started in, so it does not run that report. Render
+`ctx` as `—` (unmeasured) and say so up front. When the author has pasted a `/skill-doctor` table
+into the chat, take `context` from it instead: the tokens a skill's listing line adds to the
+system prompt every turn (`-` means not in the listing — `disable-model-invocation: true`, or not
+loaded — and costs nothing).
 
 State the scan result up front: which paths were scanned, how many skills found,
 whether usage is measurable, and whether residency cost was measured.
@@ -322,7 +286,7 @@ its real span.
 
 Turn every verdict into items (source `skills`) of the report contract in skill:
 `harness-stocktake` and hand them to it: one report, one approval from the author, application
-on a task branch, a completion report, an ff-only merge. Called alone, this skill runs that
+on a task branch, a completion report, and a branch the author merges. Called alone, this skill runs that
 contract's Phases 2–5 with its own items. Each item carries, by verdict:
 
 - **Retire / Merge / Retire-and-absorb**: `reason` = the specific defect and what covers the

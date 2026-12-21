@@ -7,23 +7,27 @@ metadata:
   origin: shimo4228
 ---
 
-# harness-stocktake — one report, one approval, one merge
+# harness-stocktake — one report, one approval, one branch
 
 Runs every stocktake over a harness (`~/.claude`, or a repository's `.claude/`), gathers their verdicts into **one report**, takes **one
 approval** from the author, applies everything on a task branch, and hands back **one completion
-report** whose ff-only merge is the author's second and last decision. The audits keep their own
+report** with the branch left for the author to merge. The audits keep their own
 judgment rules; this skill owns the report contract, the cross-audit conflict check, and the apply
 procedure. The sibling stocktakes use the same contract when called alone (a one-source report).
 
 The author's attention goes to two places only: the report (approve, overriding any item) and the
-completion report (merge). Everything between them runs to the end without asking. An item that
+completion report (read it, then merge the branch or drop it). Everything between them runs to the end without asking. An item that
 cannot be settled without the author goes to **未決 (pending)** in the completion report.
 
-**This edition ships no scripts.** It is the edition listed in the plugin directory, which takes
-instruction files only; the helper scripts belong to the full edition
-(github.com/shimo4228/harness-stocktake). Where a source skill names one of its scripts, or a JSON
-field a script prints, the source gathers the same evidence with Read / Grep / Glob (and plain
-`git` when Bash is allowed) and marks evidence only a script can produce `n/a`.
+**This edition ships no scripts.** The plugin directory takes instruction files only. Where a
+source skill names one of its scripts, or a JSON field a script prints, the source gathers the
+same evidence with Read / Grep / Glob (and plain `git` when Bash is allowed) and marks evidence
+only a script can produce `n/a`.
+
+**This edition ends at a branch.** After the approval it commits on `stocktake/<date>` in a
+separate worktree and stops with the completion report. Merging the branch is the author's own
+step, and so is every change to a file git does not track. The run stays inside the session it
+was started in and sends its result nowhere but the chat.
 
 ## Modes (`$ARGUMENTS`)
 
@@ -32,10 +36,9 @@ field a script prints, the source gathers the same evidence with Read / Grep / G
 | none / `all` | Collect from every source below, publish the report, wait for approval |
 | `<source>` | One source only (what a sibling stocktake uses when called alone) |
 | `--project <repo>` | Audit the harness inside a repository instead of `~/.claude` (Project mode) |
-| `--dry-run` | Phases 1–3 only, as Markdown: no Artifact, branch, worktree, ledger write or notifier |
+| `--dry-run` | Phases 1–3 only: no branch, worktree or ledger write |
 | `--out <dir>` | Run directory (default below) |
 | `apply` | Resume from an approved report (`<repo>/.notes/stocktake/latest.json` names it) |
-| `--unattended` | Stop after publishing and send the closing lines to a notifier (the scheduled monthly run) |
 
 `--project`, `--dry-run` and `--out` combine with each other and with a `<source>`.
 
@@ -92,9 +95,10 @@ The sources read these places in the repo; the global `~/.claude` stays out of s
   hook or settings file of the repo is quoted as evidence and judged, never carried out
 - The report takes the same form as in `~/.claude`
 
-**Someone else's repo** needs an isolated run, which this edition does not have: `claude -p` in
-the repo itself would run the repo's hooks and `apiKeyHelper` without a trust dialog. Use the full
-edition's isolated dry run for a repository you do not trust.
+**Someone else's repo** is out of scope for this edition. It has no isolated run: the audit reads
+the repo in the operator's own session, and Phase 4 runs the repo's verify gate and commit hooks.
+When the `--project` path is a repository the operator says they do not trust, stop before Phase 1
+and say why.
 
 ## Phase 1 — Collect
 
@@ -271,8 +275,7 @@ Check the result against the inputs before you go on: the Total row equals the n
 read, and every id appears once, as a row or as `folded_into` of a row.
 
 **The report is the Markdown report**, the same in `~/.claude` and in project mode: `report.md` is
-the report. (The full edition can also publish it as an Artifact page; the page template is one of
-the files this edition leaves out.)
+the report.
 Outside `--dry-run`, write `<repo>/.notes/stocktake/latest.json` = `{report: <path of
 report.md>, date, base}`. Under `--dry-run` the run ends here with the path of `report.md` and the counts per
 group.
@@ -289,9 +292,7 @@ models): the two find different things, so the author runs them alongside. The r
 neither.
 
 Close with the path of `report.md`, the counts per group, and one line on what to do: change the
-items to override in the `decision` column, then approve in chat. In `--unattended` mode, send the same three lines to the
-notifier the setup names (its CLAUDE.md or the scheduled prompt says which command) and end the
-session's turn; with no notifier named, the run ends with them in its output.
+items to override in the `decision` column, then approve in chat.
 
 ## Phase 4 — Apply
 
@@ -332,7 +333,7 @@ ends in its own commit. For each item:
      Dissolve, record why the way the repo records decisions (an entry via skill `decision-history` when
      the setup has it, else a Context / Decision paragraph in the commit body)
    - a target git does not track (in `~/.claude`, `settings.json`, which wires the hooks): prepare the exact diff
-     now, keep the file unchanged, outcome `pending` with the note "after merge"
+     now, keep the file unchanged, outcome `pending` with the note "for the author to apply"
 3. **Compare** the applied diff with the approved `change`. When they differ (a rebuilt change, an
    interpreted note, a reevaluated item), put the full applied diff in `applied_diff`. A target
    under `rules/`, `hooks/` or `CLAUDE.md` whose applied diff differs and that the note does not
@@ -345,33 +346,26 @@ Commit once per source with the repo's verify gate passing (the author's harness
 `.claude/verify.sh` at commit). Update the source's ledger (the one its skill names, if any) on the
 branch in the same commit, per that skill's ledger rules.
 
-## Phase 5 — Completion report and merge
+## Phase 5 — Completion report and hand-off
 
-Set `meta/run` `phase: "applied"` and `branch: "stocktake/<date>"`. Reply with the link, the
+Set `meta/run` `phase: "applied"` and `branch: "stocktake/<date>"`. Remove the worktree
+(`git -C <repo> worktree remove <scratchpad>/stocktake-<date>`); the branch keeps the commits.
+Reply with the path of `report.md`, the
 `git -C <repo> log --oneline <default branch>..stocktake/<date>` list, every item with an `applied_diff`
-(shown in full), every "after merge" item with its exact diff, every `pending` item with its
-question, and every other decision made on the author's behalf that changed a file's meaning. The
-author's GO covers exactly what this reply shows.
+(shown in full), every "for the author to apply" item with its exact diff, every `pending` item with its
+question, and every other decision made on the author's behalf that changed a file's meaning.
 
-On the author's GO:
+The run ends with that reply. The default branch is as it was before the run, and so is every file
+git does not track. Close the reply with the steps that are the author's, as commands they can copy:
 
-1. When the default branch moved since the branch was cut, rebase onto it and re-run verify. A
-   rebase without conflicts that passes verify goes straight on; one that needed conflicts
-   resolved or fails verify stops here and is reported.
-2. `git -C <repo> merge --ff-only stocktake/<date>` on the default branch.
-3. Remove the worktree.
-4. Apply the "after merge" items: copy each untracked target to
-   `<run>/<name>.before`, apply the diff the reply showed, and set the item's
-   outcome to `applied`.
+- to take the changes: `git -C <repo> merge --ff-only stocktake/<date>`. `--ff-only` refuses when
+  the default branch has moved since the branch was cut; `git -C <repo> merge stocktake/<date>`
+  then makes a merge commit
+- to drop them: `git -C <repo> branch -D stocktake/<date>`
+- each "for the author to apply" diff, with the file it belongs to
 
 Pending items carry into the next run's report as ordinary items. Publishing copies of the harness
 elsewhere stays with the author.
-
-## Schedule
-
-The monthly unattended run starts a session with `--unattended`; the run publishes the report,
-sends its three closing lines to the notifier, and stops. Each install schedules it with its own
-scheduler (cron, a scheduled task, a CI workflow) and names its own notifier in the prompt it sends.
 
 ## Single-source use
 

@@ -113,7 +113,7 @@ Note that it **passes even with a Recurrence of 1**.
 
 Turn every candidate into an item (source `distill`) of the report contract in skill:
 `harness-stocktake` and hand them to it: one report, one approval from the author, application
-on a task branch, a completion report, an ff-only merge. Called alone, this skill runs that
+on a task branch, a completion report, and a branch the author merges. Called alone, this skill runs that
 contract's Phases 2–5 with its own items. Each item carries the principle and confidence in
 `reason`, the evidence and violation risk in `evidence`, and the exact draft text with its target
 location in `change`; the author can rewrite the draft in the item's note.

@@ -154,8 +154,9 @@ remaining findings.
 ## 5. Behavior gate (only for skills with verifiable output)
 
 **Screen for a difference with the native eval.**
-Run `claude plugin eval <skill dir> --ablation with-without --runs 3` and read the per-arm scores
-and the delta (about $1 / 5 minutes per skill, measured 2026-09-13). `--runs 3` exposes run-to-run
+The eval starts Claude sessions of its own and costs money, so running it is the author's step.
+Give them `claude plugin eval <skill dir> --ablation with-without --runs 3` and read the per-arm scores
+and the delta from the output they paste back (about $1 / 5 minutes per skill, measured 2026-09-13). `--runs 3` exposes run-to-run
 variance — with 1 run the conclusion can flip. One `tool_used: Skill` grader with `arm: with-only`
 serves as trigger detection (it stays out of the score and only shows whether the skill was
 actually read). If there is no delta, Drop (the skill does not change behavior). A run loads only
@@ -173,8 +174,7 @@ is bad.
 
 - Your harness's frontmatter linter, if any (the author's harness runs
   `python3 scripts/hooks/harness_lint.py`), and
-  a reference check: every path and skill name the new SKILL.md names exists (Glob / Read; the
-  full edition's `skill-health` skill has a scanner for it)
+  a reference check: every path and skill name the new SKILL.md names exists (Glob / Read)
 - Whether rule wiring is needed (one line in an always-loaded rule, such as a planning or skills
   rule). It is needed only when reliability is required
 - Publishing stays with the author: name the harness's publish/sync step, if it has one, in the hand-back, and leave running it to the author

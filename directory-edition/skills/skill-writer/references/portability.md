@@ -50,9 +50,8 @@ When a skill is published as its own GitHub repo:
 - **Name by what ships.** A skill (SKILL.md) follows the open Agent Skills standard and runs in other tools;
   a subagent (`agents/*.md`) is Claude Code only. A repo that bundles agents keeps the `claude-skill-` prefix and
   says so in the `compatibility` frontmatter; a pure-skill repo drops the prefix (`<owner>/<skill-name>`).
-- **Layout**: `skills/<name>/SKILL.md` plus flat `agents/<agent>.md`, and an idempotent `install.sh`
-  (skip when identical, otherwise back up replaced files under a `backups/install-<ts>/` folder of the Claude config directory — outside `skills/` and `agents/`, so a backup is never loaded; `--force` / `--dry-run`). A pure-skill repo may omit it.
-- **SkillsMP caveat**: `/skills add <owner/repo>` installs only `skills/`, not `agents/`. A repo that bundles
-  agents says in its README to run `install.sh` or `cp agents/*.md ~/.claude/agents/`.
+- **Layout**: `skills/<name>/SKILL.md` plus flat `agents/<agent>.md`. A skills-only installer
+  copies `skills/` and leaves `agents/` behind, so a repo that bundles agents says in its README
+  where the agent files go.
 
 The author's harness keeps these rules in its publish step (`harness-sync`, **Skill repo packaging**).

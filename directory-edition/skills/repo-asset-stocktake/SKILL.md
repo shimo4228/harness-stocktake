@@ -98,7 +98,7 @@ Close with a one-line count — total assets, and how many Keep / Update / Retir
 
 Turn every verdict into items (source `assets`) of the report contract in skill:
 `harness-stocktake` and hand them to it: one report, one approval from the author, application on
-a task branch in the audited repo, a completion report, an ff-only merge. Called alone, this
+a task branch in the audited repo, a completion report, and a branch the author merges. Called alone, this
 skill runs that contract's Phases 2–5 with its own items. The Reason-quality row text becomes the
 item's `reason`. Application, by verdict:
 
