@@ -15,7 +15,7 @@ matching event, it can block, and it reads repo-controlled data (paths, commit m
 input). So the questions are wiring, evidence that it still earns its place, test coverage, and
 its share of the harness threat surface (rule `security.md`).
 
-**Roots.** `<harness>` below is the harness this audit covers: `~/.claude` by default, or a repository's `.claude/` when skill `harness-stocktake` runs in project mode (its Roots section maps the paths, names the evidence that is `n/a` there, and says which convention checks apply). The ledger `<ledger>` belongs to that harness: `${CLAUDE_SKILL_DIR}/results.json` when this skill's directory is inside `<harness>` (the harness carries its own copy of the skill), else `<harness>/stocktake/hook-stocktake.json` (an installed plugin, or project mode). Either way it is committed with the harness's other changes on the apply branch.
+**Roots.** `<harness>` below is the harness this audit covers: `~/.claude` by default, or a repository's `.claude/` when skill `harness-stocktake` runs in project mode (its Roots section maps the paths, names the evidence that is `n/a` there, and says which convention checks apply). The ledger `<ledger>` belongs to that harness: `${CLAUDE_SKILL_DIR}/results.json` when this skill's directory is inside `<harness>` (the harness carries its own copy of the skill), else `<harness>/stocktake/hook-stocktake.json` (an installed plugin, or project mode). This edition reads the ledger when one exists and writes none.
 
 The paths and conventions below are the author's harness layout. In another
 setup, map each target to where that setup keeps its hooks, and record a check whose input the
@@ -31,9 +31,7 @@ Build the inventory with throwaway `python3` / `jq` over the files, and state th
 - **Wiring**: from `<harness>/settings.json` `hooks`, one row per (event, matcher, command).
   Mark every target no command references (orphan) and every command that carries logic beyond
   invoking a script (CLAUDE.md: hook logic lives in scripts). Commands whose script is missing
-  (dangling) come from the harness's lint script when it has one
-  (`<harness>/scripts/hooks/harness_lint.py`); otherwise — and in project mode, or without Bash —
-  check that each called script exists with Glob.
+  (dangling) are found with Glob: check that each called script exists.
   `scripts/hooks/*.py` are called from hooks or from other scripts; resolve their callers with grep
 - **Documentation**: `hooks/README.md` — the Active Hooks tables against the wiring rows, and its
   Shared list against `hooks/_*-common.sh` (missing and phantom rows)
@@ -60,8 +58,10 @@ Read every hook's header and body while seeing the whole set.
   example `bandit-precommit.sh` and `ruff-format-precommit.sh` retire once every Python repo has
   its own `.claude/verify.sh`). Check the condition against the current state, unconditionally
 - [ ] Not absorbed by the substrate? Can Claude Code now do this natively (permission rules,
-  sandbox, a built-in hook or check)? Verify against the current Claude Code docs (agent:
-  `claude-code-guide`), not memory. A Yes that cannot name the native feature is not absorption
+  sandbox, a built-in hook or check)? Name the native feature from what the session itself shows
+  (its tool list, the settings keys in use, the CLI's own help output). This edition looks nothing
+  up, so a claim that rests on memory alone is marked unverified. A Yes that cannot name the
+  native feature is not absorption
 - [ ] Repo-controlled data reaches the shell safely? (paths, branch names and commit messages
   quoted, no eval, the shared extraction in `_git-target-common.sh` used where it applies —
   rule `security.md`)
@@ -69,8 +69,8 @@ Read every hook's header and body while seeing the whole set.
 
 **Stage 2 — pressure-test (non-Keep candidates only).** Generate 1–3 hook-specific yes/no
 questions that try to refute the draft verdict, each answered with one line of evidence (a file
-read, a test run, a docs check). For Dissolve, the mandatory question is "Can the absorbing native
-feature be named and shown in the current docs — Yes/No". Fire counts are evidence, never a
+read, a path check). For Dissolve, the mandatory question is "Can the absorbing native
+feature be named concretely — Yes/No". Fire counts are evidence, never a
 verdict: a guard that never fires may be doing its job.
 
 | Verdict | Meaning |
@@ -82,24 +82,23 @@ verdict: a guard that never fires may be doing its job.
 | Dissolve | Claude Code does it natively now; name the feature |
 | Retire | Orphaned, its retirement condition fired, or broken beyond repair |
 
-A security No is Improve or Update at least, and its application gets a security review of the
-diff from a reviewer separate from the one who applied it (the author's harness runs agent
-`security-reviewer`, per skill `implementation-chain`'s Security Review row).
+A security No is Improve or Update at least, and its item says that the fix needs a security
+review by someone other than whoever writes it.
 
 ## Phase 3 — Summary
 
 Render a table: `Hook | Event | Tests | 90d | Verdict | Reason`. Close with one line: hooks found,
 wired, orphaned, untested.
 
-## Phase 4 — Report and apply
+## Phase 4 — Report
 
 Turn every verdict into items (source `hooks`) of the report contract in skill:
-`harness-stocktake` and hand them to it: one report, one approval from the author, application
-on a task branch, a completion report, and a branch the author merges. Called alone, this skill runs that
-contract's Phases 2–5 with its own items.
+`harness-stocktake` and hand them to it: one report, each item with its verdict, its reason and
+the change it proposes. Called alone, this skill runs that contract's Phases 2–3 with its own
+items.
 
 - **Improve / Update / Merge**: `change` = the script diff and, when wiring changes, the
-  `settings.json` edit. Script edits apply with their bats test in the same commit
+  `settings.json` edit, with the test that should cover the change named beside it
 - **Dissolve / Retire**: `change` = removal of the script and its tests, the README row, and the
   `settings.json` entry; `impact` = other hooks sourcing it, skills or rules naming it
 - **Keep**: `reason` only
@@ -107,22 +106,8 @@ contract's Phases 2–5 with its own items.
 Every `reason` is self-contained and cites the No answers (question + one-line evidence), as in
 skill-stocktake's Reason quality section.
 
-**Ledger** `<ledger>`, updated on the apply branch in the same commit:
-
-```json
-{
-  "evaluated_at": "2026-10-31T00:00:00Z",
-  "hooks": {
-    "hooks/validate-bash.sh": { "verdict": "Keep", "reason": "..." }
-  }
-}
-```
-
-Keys are paths from the `<harness>` root (`hooks/x.sh`, `scripts/hooks/x.py`), dotfiles and
-`__pycache__` excluded — the set a ledger lint (harness_lint.py `lint_stocktake_ledgers`, where present) compares against disk;
-`evaluated_at` is real UTC
-from `date -u +%Y-%m-%dT%H:%M:%SZ`. An item the author skipped keeps its verdict with
-`"skipped": true`.
+The run ends with the report. This skill edits no hook script and no `settings.json`: each change
+is the author's to make.
 
 ## Related
 

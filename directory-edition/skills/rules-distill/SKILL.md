@@ -1,6 +1,6 @@
 ---
 name: rules-distill
-description: "Distill principles from the installed skills into the always-loaded rules layer."
+description: "Find principles in the installed skills that belong in the always-loaded rules layer, and draft the rule text for each."
 license: MIT
 user-invocable: true
 disable-model-invocation: true
@@ -10,11 +10,12 @@ metadata:
 
 # rules-distill — promote environment-specific facts to rules
 
-Scan installed skills, find principles that belong in the **always-loaded rules layer**, and distill
-them into rules — appending to, revising, or creating rule files. The skill produces
-candidates and verdicts; it **never edits rules without your approval**.
+Scan installed skills, find principles that belong in the **always-loaded rules layer**, and draft
+the rule text for each: an addition to a rule file, a revision, or a new file. The skill produces
+candidates, verdicts and draft text. In this edition it edits no rule: putting a draft into a rule
+file is the author's step.
 
-**Roots.** `<harness>` below is the harness this audit covers: `~/.claude` by default, or a repository's `.claude/` when skill `harness-stocktake` runs in project mode (its Roots section maps the paths, names the evidence that is `n/a` there, and says which convention checks apply). The ledger `<ledger>` belongs to that harness: `${CLAUDE_SKILL_DIR}/results.json` when this skill's directory is inside `<harness>` (the harness carries its own copy of the skill), else `<harness>/stocktake/rules-distill.json` (an installed plugin, or project mode). Either way it is committed with the harness's other changes on the apply branch.
+**Roots.** `<harness>` below is the harness this audit covers: `~/.claude` by default, or a repository's `.claude/` when skill `harness-stocktake` runs in project mode (its Roots section maps the paths, names the evidence that is `n/a` there, and says which convention checks apply). The ledger `<ledger>` belongs to that harness: `${CLAUDE_SKILL_DIR}/results.json` when this skill's directory is inside `<harness>` (the harness carries its own copy of the skill), else `<harness>/stocktake/rules-distill.json` (an installed plugin, or project mode). This edition reads the ledger when one exists and writes none.
 
 ## When to Use
 
@@ -109,45 +110,17 @@ Recurrence: 1 skill (evidence, not a gate)
 
 Note that it **passes even with a Recurrence of 1**.
 
-## Phase 3 — Report and apply
+## Phase 3 — Report
 
 Turn every candidate into an item (source `distill`) of the report contract in skill:
-`harness-stocktake` and hand them to it: one report, one approval from the author, application
-on a task branch, a completion report, and a branch the author merges. Called alone, this skill runs that
-contract's Phases 2–5 with its own items. Each item carries the principle and confidence in
+`harness-stocktake` and hand them to it: one report, each item with its verdict, its reason and
+the change it proposes. Called alone, this skill runs that contract's Phases 2–3 with its own
+items. Each item carries the principle and confidence in
 `reason`, the evidence and violation risk in `evidence`, and the exact draft text with its target
-location in `change`; the author can rewrite the draft in the item's note.
+location in `change`.
 
-**A rule changes only through an item the author approved in the report.** This is the one hard
-gate — rules load every session, so a bad rule has outsized blast radius. An item whose note
-leaves the wording open goes to the completion report as pending, not into the rule.
-
-Where skill `harness-stocktake` is not installed, show the same items as one table
-(`# | Principle | Verdict | Target | Confidence`, each with its draft text), take one approval with
-the author's overrides and edits, then apply. Skipped candidates go to the ledger with
-`status: skipped`.
-
-> Paths below start at `${CLAUDE_SKILL_DIR}`, the directory holding this SKILL.md; an agent that does not substitute the variable reads it as that directory.
-
-Then update the ledger `<ledger>` inline (Read → merge → Write):
-
-```json
-{
-  "distilled_at": "2026-03-18T10:30:42Z",
-  "candidates": {
-    "llm-output-trust-boundary": {
-      "principle": "Treat LLM output as untrusted when stored or re-injected",
-      "verdict": "Append",
-      "target": "rules/common/security.md",
-      "evidence": ["llm-memory-trust-boundary", "llm-social-agent-anti-pattern"],
-      "status": "applied"
-    }
-  }
-}
-```
-
-`distilled_at` is real UTC (`date -u +%Y-%m-%dT%H:%M:%SZ`); candidate IDs are
-kebab-case derived from the principle.
+**This skill changes no rule.** Rules load every session, so a bad rule has outsized blast radius:
+the draft is for the author to read, reword and place.
 
 ## Related
 

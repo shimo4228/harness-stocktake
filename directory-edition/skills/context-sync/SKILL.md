@@ -1,6 +1,6 @@
 ---
 name: context-sync
-description: "Audit a repo's context documents (CLAUDE.md, ADRs, README, graph.jsonld) for role overlap and staleness against the code, and fix them; README findings are only flagged. Use when the docs may have drifted from the code or duplicate each other. For README content, use readme-writer."
+description: "Audit a repo's context documents (CLAUDE.md, ADRs, README, graph.jsonld) for role overlap and staleness against the code, and propose the fix for each finding. Use when the docs may have drifted from the code or duplicate each other."
 compatibility: Developed and tested on Claude Code; portable to other Agent Skills-compatible agents.
 user-invocable: true
 metadata:
@@ -9,7 +9,7 @@ metadata:
 
 # Context Sync
 
-Detect and fix documentation role overlaps, stale content, and missing context files across your project. Ensures every piece of project knowledge lives in exactly one place with a clear purpose.
+Detect documentation role overlaps, stale content, and missing context files across your project, and propose the fix for each. The aim is that every piece of project knowledge lives in exactly one place with a clear purpose.
 
 **Roots.** As a harness-stocktake source, `<repo>` below is the repository the run covers: `~/.claude`, or the `--project` path (skill `harness-stocktake`, Roots). Called alone, it is the current repository.
 
@@ -51,13 +51,13 @@ Every project document should serve exactly one of these four roles. Overlap cau
 
 ## Workflow
 
-Run Phases 1, 2 and 4 first: they find the edits and creations and write no file. Phase 3 then takes one approval and applies what was approved, and Phase 5 reports. **Confirmation policy: nothing is written before the author approves.** Each edit or creation is a proposal — the file, the change as a diff or the new file's content, and the reason. At the start of Phase 3, show every proposal in one list and take one approval; the author can drop or reword any of them. List every created and edited file in the Phase 5 report.
+Run all five phases in order. Phases 1, 2 and 4 find the edits and creations, Phase 3 turns them into proposals, and Phase 5 lists them. **This edition writes no file.** Each edit or creation is a proposal — the file, the change as a diff or the new file's content, and the reason — and making it is the author's step.
 
 **The project README is owned elsewhere — flag, do not edit.** For the top-level `README.md` / `README.*.md` (not index files such as `docs/decision-history/README.md`), README content (sections to remove, rewrite or create, including a missing README) goes to your README skill (the author's harness uses `readme-writer`); version, DOI and other release numbers in README go to your release skill (the author's harness uses `release-doi`). In project mode the owner is the repo's own: the finding names the README line and the fix, and names a skill only when the repo itself has one for READMEs. context-sync reports each README finding with its line and the owning skill, because those skills hold the owner of each fact and the judge that checks the README.
 
-The skill pauses for that one approval and for ADR inputs it cannot find in the source. Phase 5 (Report) summarizes what was done.
+The skill runs end-to-end without pausing. An ADR input it cannot find in the source is named in the proposal as missing. Phase 5 (Report) lists the proposals.
 
-**Run as a harness-stocktake source** (source `docs`, from `/harness-stocktake` over `<repo>`): run Phases 1, 2 and 4 to find the edits and creations, and emit each one as an item of the report contract in skill `harness-stocktake` (`change` = the edit as a diff, or the new file's path and content) instead of applying it. The report's one approval replaces the Phase 3 approval, and the edits apply on the stocktake's task branch. A missing ADR input becomes a pending item.
+**Run as a harness-stocktake source** (source `docs`, from `/harness-stocktake` over `<repo>`): run Phases 1, 2 and 4 to find the edits and creations, and emit each one as an item of the report contract in skill `harness-stocktake` (`change` = the edit as a diff, or the new file's path and content) in place of the Phase 5 report. A missing ADR input is named in the item.
 
 ### Phase 1: Discover
 
@@ -94,7 +94,7 @@ Package metadata (for freshness comparison):
 2. Identify missing roles and surface them:
    - No graph.jsonld → "Concept definitions and relationships live only in prose"
    - No Decision records → "Design decisions may be buried in context files or lost entirely"
-3. Display the classification table as info; it needs no answer. Phases 2 and 4 work from this classification, and the one approval comes at the start of Phase 3.
+3. Display the classification table as info; it needs no answer. Phases 2 and 4 work from this classification.
 
 ### Phase 2: Overlap Detection
 
@@ -146,32 +146,24 @@ Also check for contradictions between files (e.g., a module count in a context f
 
 **Actions:**
 1. List each overlap with: source file, line range, target role, reason
-2. **Propose migrations whose target is an existing file** (e.g., moving a buried rationale paragraph from CLAUDE.md into the ADR that owns it) as edits for the Phase 3 approval. A migration whose source is README is the exception: propose the copy into its target, and flag the README side for the README skill
-3. **Defer migrations whose target is a new file or new directory** to Phase 3, which will batch-confirm them. Examples: extracting a buried decision into a new ADR (creates `docs/decision-history/NNNN-*.md`), splitting architecture content into a new `docs/architecture/data.md` that doesn't exist yet.
+2. **Propose migrations whose target is an existing file** (e.g., moving a buried rationale paragraph from CLAUDE.md into the ADR that owns it): the passage that moves, where it goes, and the pointer that stays. A migration whose source is README is the exception: propose the copy into its target, and flag the README side for the README skill
+3. **Propose migrations whose target is a new file or new directory** the same way, with the path and what the file holds. Examples: extracting a buried decision into a new ADR (creates `docs/decision-history/NNNN-*.md`), splitting architecture content into a new `docs/architecture/data.md` that doesn't exist yet.
 
-### Phase 3: Create / Migrate
+### Phase 3: Proposals
 
-Execute the approved migrations from Phase 2.
+Turn what Phases 2 and 4 found into proposals. This phase writes no file.
 
-**Creating new documentation:**
+**New documentation:**
 
-If ADR records need to be created (either a missing `docs/decision-history/` directory, or buried decisions found in CLAUDE.md / README that should be extracted into ADR form):
-
-Delegate to the `decision-history` skill. Do not inline the entry template here — duplicating the template invites drift between context-sync's version and the canonical decision-history version. Instead:
-
-1. For each decision to extract, gather the 6 inputs (Title / Context / Decision / Review-when / Alternatives / Consequences) from the source file — Review-when (expiry conditions) is rarely written down in a CLAUDE.md; ask the user rather than inventing it
-2. Invoke `/decision-history` once per decision with those inputs
-3. `decision-history` handles: directory creation, sequence numbering, README index update, body generation in the main loop
-4. If the user runs context-sync in non-interactive mode where invoking another skill is impractical, surface the list of decisions to extract and ask the user to run `/decision-history` for each later — do not write partial ADRs from context-sync directly
+If ADR records are missing (no `docs/decision-history/` directory, or buried decisions found in CLAUDE.md / README that belong in ADR form), propose one entry per decision: gather the 6 inputs (Title / Context / Decision / Review-when / Alternatives / Consequences) from the source file and list them. Review-when (expiry conditions) is rarely written down in a CLAUDE.md: name it as missing rather than inventing it. Writing the entry is the author's step.
 
 If Architecture docs are needed:
-1. Concept-level: create / extend graph.jsonld via your knowledge-graph skill (the author's harness uses `jsonld-knowledge-graph`)
-2. Do not create a file-level module map — delete structural lists from context files instead; the code plus the LSP tool is the source
+1. Concept-level: propose the nodes and relations to add to graph.jsonld
+2. Do not propose a file-level module map — propose deleting structural lists from context files instead; the code plus the LSP tool is the source
 
-**For all migrations:**
-- Replace moved content in the source file with a brief pointer (e.g., "See docs/decision-history/ for design decisions") as part of the approved migration. When the source is the project README, flag the README side for the README skill instead
-- **Take the one approval at the start of Phase 3**: one list covering every edit and every new file or directory that Phases 2 and 4 proposed. If the author declines an item, skip it and keep the others.
-- Update any index files (e.g., ADR README.md table) as part of the change they belong to
+**For every migration:**
+- Name the brief pointer that replaces the moved content in the source file (e.g., "See docs/decision-history/ for design decisions"). When the source is the project README, flag the README side for the README skill instead
+- Name the index file that changes with it (e.g., the ADR README.md table)
 
 ### Phase 4: Freshness Check
 
@@ -238,27 +230,27 @@ Two checks stay outside this edition:
 
 **Actions:**
 1. Report each mismatch with current value vs documented value
-2. **Propose each correction as an edit for the Phase 3 approval**, and apply it once the author approves. README is the exception: flag a README mismatch for the README skill, or for the release skill when it is a version, DOI or release number
-3. If a freshness fix requires creating a new file, add it to the same approval list (a missing README.md is flagged for the README skill)
+2. **Propose each correction as an edit**: the file, the line, the documented value and the current one. README is the exception: flag a README mismatch for the README skill, or for the release skill when it is a version, DOI or release number
+3. If a freshness fix needs a new file, propose it the same way (a missing README.md is flagged for the README skill)
 
 ### Phase 5: Report
 
-Summarize all actions taken across all phases.
+List the proposals of all phases. No file has been changed: the report is for the author to act on.
 
 ```
 Context Sync Report
 ═══════════════════
 
 Roles:      4 roles, N files discovered (incl. llms.txt, llms-full.txt at repo root)
-Created:    3 ADRs via /decision-history (extracted from CLAUDE.md decisions)
-Moved:      2 sections (buried rationale → docs/decision-history/); 1 module list deleted (derivable)
-Updated:    context file module count
+To create:  3 ADRs (decisions buried in CLAUDE.md), inputs listed per entry
+To move:    2 sections (buried rationale → docs/decision-history/); 1 module list to delete (derivable)
+To update:  context file module count (documented 12, counted 14)
 Deferred:   README.md version → release skill; README internal module section → README skill
 Stale:      1 file flagged (docs/architecture.md, 120 days)
 AI-facing:  llms.txt nav-links resolve, no README duplication detected
-Skipped:    N items (user declined)
+Unverified: N checks this edition could not make
 
-Status: All documentation roles covered (Context / Architecture / Decisions / External / AI-facing), no overlaps remaining.
+Changed:    no file. Each proposal above carries its diff or its new content.
 ```
 
 ## Best Practices
@@ -273,5 +265,5 @@ Status: All documentation roles covered (Context / Architecture / Decisions / Ex
   `/code-review <PR#>`; the canonical trigger conditions live in your implementation workflow — the author's harness uses `implementation-chain`)
 - Agent-specific memory management (e.g., auto-memory systems)
 - `graph.jsonld` schema design / vocabulary extension — use your knowledge-graph skill (the author's harness uses `jsonld-knowledge-graph`)
-- Rewriting or judging a README itself — use your README skill (the author's harness uses `readme-writer`) (this skill only moves content
+- Rewriting or judging a README itself — use your README skill (the author's harness uses `readme-writer`) (this skill only proposes moves of content
   between documents and checks their roles)

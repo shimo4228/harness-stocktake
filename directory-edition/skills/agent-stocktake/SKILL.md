@@ -26,12 +26,10 @@ this skill exists as a third sibling next to skill-stocktake and rules-stocktake
 > description is audited on residency density and the body on invocation quality, with
 > different questions for each layer.
 
-> Design note 2 — approved edits are applied by this skill itself, on the apply branch. Same reasoning as rules-stocktake: no
-> improvement engine exists for agent definitions, and the corpus is small enough to
-> read in one context — delegation would be overengineering. The handoff exception is Demote to skill
-> (creating a skill is skill-writer's job).
+> Design note 2 — this edition judges and proposes; it edits no agent definition. Each non-Keep
+> item carries the exact edit, and making it is the author's step.
 
-**Roots.** `<harness>` below is the harness this audit covers: `~/.claude` by default, or a repository's `.claude/` when skill `harness-stocktake` runs in project mode (its Roots section maps the paths, names the evidence that is `n/a` there, and says which convention checks apply). The ledger `<ledger>` belongs to that harness: `${CLAUDE_SKILL_DIR}/results.json` when this skill's directory is inside `<harness>` (the harness carries its own copy of the skill), else `<harness>/stocktake/agent-stocktake.json` (an installed plugin, or project mode). Either way it is committed with the harness's other changes on the apply branch.
+**Roots.** `<harness>` below is the harness this audit covers: `~/.claude` by default, or a repository's `.claude/` when skill `harness-stocktake` runs in project mode (its Roots section maps the paths, names the evidence that is `n/a` there, and says which convention checks apply). The ledger `<ledger>` belongs to that harness: `${CLAUDE_SKILL_DIR}/results.json` when this skill's directory is inside `<harness>` (the harness carries its own copy of the skill), else `<harness>/stocktake/agent-stocktake.json` (an installed plugin, or project mode). This edition reads the ledger when one exists and writes none; without a ledger, `changed` runs as `full`.
 
 ## Modes (`$ARGUMENTS`)
 
@@ -81,9 +79,9 @@ those; an empty list is not a clean bill.
 
 ### Step 2 — Read the gates that already own the rest
 
-Three checks stay outside the script because, in a harness that has a lint gate
-(`<harness>/scripts/hooks/harness_lint.py`), that gate owns them. Read its output when it
-exists; without it, make the three checks with Read / Grep:
+Three checks belong to a lint gate in a harness that has one
+(`<harness>/scripts/hooks/harness_lint.py`). This edition runs no script of the harness it audits,
+so make the three checks with Read / Grep; each arrow names the gate's own check:
 
 - [ ] Frontmatter parses and carries `name`, `description`, `origin`, `model`, and
   `model` is an alias → the lint script's `lint_agents` (in the author's harness it runs in
@@ -188,8 +186,7 @@ Eight questions and no more — further decomposition degrades holistic judgment
 
 **Stage 2 — verdict pressure-test (non-Keep candidates only).** Generate 1–3
 agent-specific atomic yes/no questions that try to **refute** the draft verdict, each
-answered with one line of evidence (file read, path check, `--help`, WebSearch,
-harness-doc check). For **Dissolve** candidates one question is mandatory: *"Can the
+answered with one line of evidence (file read, path check, `--help`). For **Dissolve** candidates one question is mandatory: *"Can the
 absorbing harness feature be named concretely — Yes/No"* — an absorption claim that
 cannot name its absorber is refuted. And when a Dissolve is about to be *refuted* by a
 capability the substrate counterpart lacks (a tool, a wired sub-agent), one
@@ -231,34 +228,24 @@ Render a table: `Agent | Desc words | Body lines | Usage 90d | Verdict | Reason`
 line reporting total description words and the delta since the previous audit —
 input to the aggregate-residency judgment next run.
 
-## Phase 4 — Report and apply
+## Phase 4 — Report
 
 Turn every verdict into items (source `agents`) of the report contract in skill:
-`harness-stocktake` and hand them to it: one report, one approval from the author, application
-on a task branch, a completion report, and a branch the author merges. Called alone, this skill runs that
-contract's Phases 2–5 with its own items. Each item carries, by verdict:
+`harness-stocktake` and hand them to it: one report, each item with its verdict, its reason and
+the change it proposes. Called alone, this skill runs that contract's Phases 2–3 with its own
+items. Each item carries, by verdict:
 
 - **Improve / Update / Merge**: `change` = the concrete edit as a diff; inversion edits show old
-  and new direction side by side. Application edits the agent file directly on the branch
-  (Design note 2)
-- **Demote to skill**: `change` = the skill-writer intent packet and whether the agent file is
-  deleted or reduced. Application creates the skill through skill-writer's report path
+  and new direction side by side
+- **Demote to skill**: `change` = what the new skill has to hold (its purpose, its trigger, the
+  sections that move) and whether the agent file is deleted or reduced
 - **Dissolve / Retire**: `reason` = the absorption evidence or defect and what covers the need
-  instead; `impact` = skills and rules that name this agent (grep the harness) and the public
-  repo copy. Application records a Dissolve's why via `decision-history`
+  instead; `impact` = skills and rules that name this agent (grep the harness) and, when the setup
+  publishes copies of its agents elsewhere, the copy a change leaves stale
 - **Keep**: `reason` only
 
-Where skill `harness-stocktake` is not installed, show the same items as one table ordered
-Dissolve / Retire → Merge / Demote → Improve / Update → Keep, take one approval with the author's
-overrides, then apply.
-
-- **Update the ledger** on the apply branch, in the same commit as the changes: Read
-  `<ledger>` → merge verdicts (an item the author skipped keeps its verdict with
-  `"skipped": true`) → Write back (`evaluated_at` = real UTC from
-  `date -u +%Y-%m-%dT%H:%M:%SZ`). In `changed` mode, preserve prior verdicts of files not
-  re-evaluated.
-- **Public-copy note**: when the setup publishes copies of its agents elsewhere, editing or
-  retiring one leaves that copy stale — point the user at their publish step.
+The run ends with the report. This skill edits no agent definition: each change is the author's
+to make.
 
 ## Reason quality (required)
 
@@ -293,7 +280,7 @@ cite the No answers (question + one-line evidence):
 }
 ```
 
-Created on the first run — do not pre-seed. Update inline with Read/Write, not a script.
+This is the format of a ledger this edition may find and read. It writes none.
 
 ## Related
 
@@ -302,8 +289,6 @@ Created on the first run — do not pre-seed. Update inline with Read/Write, not
 - `generation-audit` — the cross-asset orchestrator; on a model-generation change it
   collects runtime-layer evidence (conflict / redundancy) and `/claude-api prompt-audit`
   findings, and hands the agents slice to this skill as Stage 2 evidence.
-- `skill-writer` (when installed) — handoff target for the skill-creation half of Demote.
-- `decision-history` (when installed) — records the why of a Dissolve.
 - `harness-boundary` — design-time lens (layer / portability / obsolescence) for proposed
   mechanisms; applied to an installed agent, its Delete / Move are Stage 2 evidence only.
 - Usage measurement: a usage-logging hook writing `<harness>/metrics/agent-usage.jsonl`, when

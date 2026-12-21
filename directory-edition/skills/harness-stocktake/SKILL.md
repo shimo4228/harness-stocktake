@@ -1,46 +1,43 @@
 ---
 name: harness-stocktake
-description: "Take stock of the whole harness in one report and one approval, then apply on a branch (ハーネスの棚卸し)."
+description: "Take stock of the whole harness and write one report of proposed changes for the author to act on (ハーネスの棚卸し)."
 user-invocable: true
 disable-model-invocation: true
 metadata:
   origin: shimo4228
 ---
 
-# harness-stocktake — one report, one approval, one branch
+# harness-stocktake — one report
 
-Runs every stocktake over a harness (`~/.claude`, or a repository's `.claude/`), gathers their verdicts into **one report**, takes **one
-approval** from the author, applies everything on a task branch, and hands back **one completion
-report** with the branch left for the author to merge. The audits keep their own
-judgment rules; this skill owns the report contract, the cross-audit conflict check, and the apply
-procedure. The sibling stocktakes use the same contract when called alone (a one-source report).
+Runs every stocktake over a harness (`~/.claude`, or a repository's `.claude/`) and gathers their verdicts into **one report**: each
+item with its verdict, its reason and the exact change it proposes. The audits keep their own
+judgment rules; this skill owns the report contract and the cross-audit conflict check. The
+sibling stocktakes use the same contract when called alone (a one-source report).
 
-The author's attention goes to two places only: the report (approve, overriding any item) and the
-completion report (read it, then merge the branch or drop it). Everything between them runs to the end without asking. An item that
-cannot be settled without the author goes to **未決 (pending)** in the completion report.
+The author's attention goes to one place: the report. The run reaches it without asking and ends
+there. A question the run cannot settle from the files is written into the item it belongs to.
 
 **This edition ships no scripts.** The plugin directory takes instruction files only. Where a
 source skill names one of its scripts, or a JSON field a script prints, the source gathers the
 same evidence with Read / Grep / Glob (and plain `git` when Bash is allowed) and marks evidence
 only a script can produce `n/a`.
 
-**This edition ends at a branch.** After the approval it commits on `stocktake/<date>` in a
-separate worktree and stops with the completion report. Merging the branch is the author's own
-step, and so is every change to a file git does not track. The run stays inside the session it
-was started in and sends its result nowhere but the chat.
+**This edition ends at the report.** A run writes its own files under `<run>` and writes nowhere
+else: the files it judges, the ledgers and the git repository stay as they are. Every change the
+report proposes is the author's to make, or to leave. The run calls no script or test of the
+harness it audits, stays inside the session it was started in, and looks nothing up on the web:
+evidence comes from the files and from read-only commands.
 
 ## Modes (`$ARGUMENTS`)
 
 | Argument | Behavior |
 |---|---|
-| none / `all` | Collect from every source below, publish the report, wait for approval |
+| none / `all` | Collect from every source below and write the report |
 | `<source>` | One source only (what a sibling stocktake uses when called alone) |
 | `--project <repo>` | Audit the harness inside a repository instead of `~/.claude` (Project mode) |
-| `--dry-run` | Phases 1–3 only: no branch, worktree or ledger write |
 | `--out <dir>` | Run directory (default below) |
-| `apply` | Resume from an approved report (`<repo>/.notes/stocktake/latest.json` names it) |
 
-`--project`, `--dry-run` and `--out` combine with each other and with a `<source>`.
+`--project` and `--out` combine with each other and with a `<source>`.
 
 ## Roots
 
@@ -49,15 +46,13 @@ Every path this skill and its sources name starts at one of two roots:
 - `<harness>` — where skills, rules, agents, hooks and settings live: `~/.claude`, or
   `<repo>/.claude` in project mode (the only skills directory then; a source does not add the
   cwd's `.claude/skills` on top)
-- `<repo>` — the git repository the `docs` and `assets` sources cover and the apply branch lives
-  in: `~/.claude`, or the `--project` path
+- `<repo>` — the folder the `docs` and `assets` sources cover: `~/.claude`, or the `--project` path
 
 The run directory `<run>` is `--out`, else `<repo>/.notes/stocktake/<YYYY-MM-DD>/`.
 
-Phases 1–3 use git on `<repo>` only for `blob`; when `<repo>` is not a git repository (a
-`~/.claude` that was never put under git), `blob` is `-`. Phase 4 needs a git repository: without
-one, the run ends after the report with that one line and the commands that make it one
-(`git -C <repo> init`, then a first commit), and applies nothing.
+The run uses git on `<repo>` only to read: `blob` here, and the history or the list of tracked
+files a source consults. When `<repo>` is not a git repository (a `~/.claude` that was never put
+under git), `blob` is `-`.
 
 **Convention checks follow the harness.** The sources name some conventions — an `origin` field or
 comment, `rationale` / `review-when` comments, ``skill: `name` `` pointers, the sibling-skill names
@@ -80,14 +75,12 @@ The sources read these places in the repo; the global `~/.claude` stays out of s
 | `assets` | harness configs and scripts | the whole repo |
 
 - Each source runs its full mode. Its ledger is the project's own (`<ledger>` in the source's Roots
-  line; for a plugin or a global skill that is `<repo>/.claude/stocktake/<skill>.json`): read it,
-  and update it on the apply branch. When git ignores that path, the commit force-adds it
-  (`git add -f`) and the completion report says so. The
+  line; for a plugin or a global skill that is `<repo>/.claude/stocktake/<skill>.json`): the source
+  reads it when it exists, and this edition writes none. The
   usage logs a setup may keep under `<harness>/metrics/` describe the operator's own sessions, so
   project mode reads none and records usage evidence as `n/a`. A check that a source
   delegates to a lint script of the harness (`<harness>/scripts/hooks/harness_lint.py`, when the
   harness has one) is done with Read / Grep / Glob instead.
-  repo-asset-stocktake's ledger (`<repo>/.repo-asset-stocktake.json`) is written only on the apply branch
 - A source with no targets (no `.claude/agents/`) writes an empty items file and a one-line section
   ("0 targets")
 - `target` is repo-relative (`.claude/skills/pr/SKILL.md`)
@@ -96,7 +89,8 @@ The sources read these places in the repo; the global `~/.claude` stays out of s
 - The report takes the same form as in `~/.claude`
 
 **Someone else's repo** is out of scope for this edition. It has no isolated run: the audit reads
-the repo in the operator's own session, and Phase 4 runs the repo's verify gate and commit hooks.
+the repo in the operator's own session, with the operator's tools, and a file of the repo can
+hold text written to steer the model that reads it.
 When the `--project` path is a repository the operator says they do not trust, stop before Phase 1
 and say why.
 
@@ -148,14 +142,15 @@ Agent tool of its own to split with. skill-stocktake's parent steps run as follo
 Give each subagent the source id, both roots, `<run>`, the mode flags, the report language (`en` or `ja`, Phase 3), the item schema below, and
 the path of its skill — `${CLAUDE_SKILL_DIR}/../<name>/SKILL.md` — to open with Read and follow up
 to and including its verdict phase (several sources are `disable-model-invocation: true`, and the
-Skill tool starts only the skills in the listing). Under `--dry-run` the source reads its ledger and
+Skill tool starts only the skills in the listing). The source reads its ledger when one exists and
 writes none: what its ledger-hygiene step would fix becomes an item instead. Tell every source
+that it writes its two files under `<run>` and no other file, and
 to group many targets retired for one reason into one item (`targets`, item schema). Without the
 Agent tool, run the sources one by one in the table order.
 
-**A `--dry-run` ends when `report.md` is written**; any other run goes on through Phase 3's publish and close. Launch the source subagents in
+**The run ends when `report.md` is written and the closing reply is sent.** Launch the source subagents in
 the foreground and stay in the turn until every one returns, then go straight on to Phase 2 — a
-`-p` run whose turn ends before that exits with no report.
+run whose turn ends before that has no report.
 
 Each source, the moment it finishes:
 
@@ -180,12 +175,12 @@ One JSON object per item. Every field is plain text unless noted.
 | `source` | source id from the table, or `generation` for generation-audit's line fixes |
 | `target` | repo-relative path the item acts on; for a grouped item, a glob or a short label |
 | `targets` | grouped item only: array of every path it acts on, with the count in `evidence` — many Retires for one reason (a bundled skill pack unrelated to the repo's work) are one decision, so one row. Phase 3 folds any same-group item on a listed path into it (optional) |
-| `blob` | `git -C <repo> rev-parse HEAD:<target>` at collection time — the committed content, as the apply worktree sees it (`-` for a file the item creates, one git does not track, or a run without Bash) |
+| `blob` | `git -C <repo> rev-parse HEAD:<target>` at collection time — the committed content the item was judged on (`-` for a file the item creates, one git does not track, or a run without Bash) |
 | `verdict` | the source's verdict word (`Retire`, `Merge into X`, `Improve`, `Append`, …) |
-| `alternatives` | array of other verdict words the author may pick instead (optional) |
+| `alternatives` | array of other verdict words the evidence also supports (optional) |
 | `reason` | the source's Reason-quality text: self-contained, decision-enabling on its own |
 | `evidence` | array of the No answers, each "question — one-line evidence". A count is the number the Glob / Grep output shows; a `file:line` is read back with Read before it is written; "no reference" or "unused" rests on a search of the whole repo (`docs/plans/`, runbooks and configs included); a claim about Claude Code's own runtime behavior cites its source or says it is unverified (未確認 in a `ja` report) |
-| `change` | the concrete change: a diff summary, the draft text, or for a skill Improve the skill-writer intent packet (what to fix, which sections, the No list) |
+| `change` | the concrete change the item proposes: a diff, the draft text, or for a skill Improve the fix list (what to fix, which sections, the No list) |
 | `impact` | what depends on the target (pointers in rules, agents, MEMORY, other skills) |
 | `conflicts` | array of item ids this item collides with (Phase 3 fills it from Phase 2 and from same-file pairs) |
 | `folded_into` | id of the grouped item this one folded into; it then has no row of its own (Phase 3 fills it) |
@@ -224,7 +219,7 @@ from the last items file (with Bash, check `date`; without it, the one-pass boun
 the cap, write what was found so far with `"truncated": true` and go on to Phase 3 — the report
 states the truncation.
 
-## Phase 3 — Publish the report
+## Phase 3 — Write the report
 
 This edition has no render script, so assemble the report from the run's files, not from memory:
 Read every `<run>/items-*.json` and `<run>/crosscheck.json`, then Write the two files below. Copy
@@ -257,127 +252,44 @@ and the sections.
      in `ja`), then `- **date:**` and `- **base:**` (`git -C <repo> rev-parse HEAD`, or `-`
      without git), and one line when Phase 2 hit its time cap or wrote no file
    - a `Group | Count` table with a **Total** row
-   - one line on overriding: edit an item's `decision` cell (blank = accept; or `skip`, `Keep`,
-     another verdict word, or a note), then approve in chat
+   - one line on what the report is: each row proposes a change, the run has made none of them,
+     and acting on a row is the author's step
    - `## Sources`: the `sections/` files in source table order, their headings one level down and
      their item lines left out (the tables carry every item)
    - `## Collisions`: one line per collision — its ids, kind and note, and the winner when Phase 2
      named one
    - one table per non-Keep group, rows in `order`:
-     `order | id | verdict | target | reason | change | conflicts | decision`. The `decision` cell
-     is empty; `alternatives` follow the verdict; a Phase 2 `amend` is appended to `change`; a
+     `order | id | verdict | target | reason | change | conflicts`. `alternatives` follow the
+     verdict; a Phase 2 `amend` is appended to `change`; a
      grouped item's `target` cell adds its file count and the ids folded into it
    - the Keep items in one table inside `<details>`:
      `order | id | verdict | target | reason`, with the first sentence of each reason
    - the closing paragraph on what the native checks cover (below)
 
-Check the result against the inputs before you go on: the Total row equals the number of items
+Check the result against the inputs before you close: the Total row equals the number of items
 read, and every id appears once, as a row or as `folded_into` of a row.
 
-**The report is the Markdown report**, the same in `~/.claude` and in project mode: `report.md` is
-the report.
-Outside `--dry-run`, write `<repo>/.notes/stocktake/latest.json` = `{report: <path of
-report.md>, date, base}`. Under `--dry-run` the run ends here with the path of `report.md` and the counts per
-group.
-
-The approval comes in chat and `report.md` is the store. Phases 4 and 5 below are written for both
-report forms, so read them this way: the `decision` column stands in for `decisions/<id>`, the
-author saying the report is approved stands in for `meta/approval`, an `outcome` column (with
-`outcome_note`, `applied_diff` and `commit` below the table) takes what Phase 4 records with
-`ArtifactData`, and the header takes the `phase` and `branch` that Phase 5 sets on `meta/run`.
+**The report is `<run>/report.md`**, the same in `~/.claude` and in project mode. The run writes
+nothing outside `<run>`, so no file elsewhere points at the report: the closing reply gives its path.
 
 The report ends with a paragraph on what the native checks cover (`/doctor` for unused
 plugins, MCP servers and skills and for slow hooks; `/doctor prompt-audit` for writing aimed at older
 models): the two find different things, so the author runs them alongside. The run itself runs
 neither.
 
-Close with the path of `report.md`, the counts per group, and one line on what to do: change the
-items to override in the `decision` column, then approve in chat.
-
-## Phase 4 — Apply
-
-Starts when `meta/approval` exists with `at` later than `meta/run.created_at` (the author pressed
-the button), or when the author says in chat that the report is approved. Any other message from
-the author is answered without starting the apply.
-
-**Resolve each item's action** from `decisions/<id>` (absent = `accept`):
-
-| decision | action |
-|---|---|
-| `accept` | apply the item's `verdict` and `change` |
-| `Keep` / `skip` | no file change; the ledger records `Keep` or the verdict as skipped |
-| another verdict word | apply that verdict; rebuild `change` for it |
-
-A non-empty `note` amends the change. When the note leaves more than one reasonable change, the
-item goes to 未決 with the question the note raised.
-
-**Work on a branch.** `git -C <repo> worktree add <scratchpad>/stocktake-<date> -b
-stocktake/<date> <default branch>` — cut from the default branch as it is now, not from `base`, so
-the freshness check below sees what changed since the report — and do all edits there.
-
-Work source by source in the source table order, and within a source by `order`, so each source
-ends in its own commit. For each item:
-
-1. **Freshness.** Compare `git rev-parse HEAD:<target>` in the worktree with `blob`. On a mismatch, or a `-` from a run without Bash on a file that exists,
-   re-run that source's per-item judgment on the current file. Same verdict → apply, outcome
-   `reevaluated`. Different verdict → outcome `pending` with the new verdict and the reason.
-2. **Apply** by target kind:
-   - rules, agents, hooks, docs, configs: edit in place following the source skill's own rules
-     (rules-stocktake for rules, and so on)
-   - skills (Improve, Update, Merge residue, a Demote's new skill): when skill-writer sits next to
-     this skill (`${CLAUDE_SKILL_DIR}/../skill-writer/SKILL.md`, which the plugin ships), open it with
-     Read and run its **report path** with the item's `change` as the intent packet; otherwise edit
-     the SKILL.md from the intent packet directly, keeping its frontmatter
-   - Retire / Dissolve: delete the way the source skill says (`git rm` for skills, rules, agents
-     and hooks, and for repo-asset-stocktake assets), plus the pointer fixes in `change`; for
-     Dissolve, record why the way the repo records decisions (an entry via skill `decision-history` when
-     the setup has it, else a Context / Decision paragraph in the commit body)
-   - a target git does not track (in `~/.claude`, `settings.json`, which wires the hooks): prepare the exact diff
-     now, keep the file unchanged, outcome `pending` with the note "for the author to apply"
-3. **Compare** the applied diff with the approved `change`. When they differ (a rebuilt change, an
-   interpreted note, a reevaluated item), put the full applied diff in `applied_diff`. A target
-   under `rules/`, `hooks/` or `CLAUDE.md` whose applied diff differs and that the note does not
-   settle goes to `pending` instead of the branch.
-4. **Record** the outcome in the store: `ArtifactData` `update` on `items/<id>` with `outcome`
-   (`applied` / `reevaluated` / `pending` / `skipped`), `outcome_note`, `applied_diff` when set, and
-   `commit`.
-
-Commit once per source with the repo's verify gate passing (the author's harness runs
-`.claude/verify.sh` at commit). Update the source's ledger (the one its skill names, if any) on the
-branch in the same commit, per that skill's ledger rules.
-
-## Phase 5 — Completion report and hand-off
-
-Set `meta/run` `phase: "applied"` and `branch: "stocktake/<date>"`. Remove the worktree
-(`git -C <repo> worktree remove <scratchpad>/stocktake-<date>`); the branch keeps the commits.
-Reply with the path of `report.md`, the
-`git -C <repo> log --oneline <default branch>..stocktake/<date>` list, every item with an `applied_diff`
-(shown in full), every "for the author to apply" item with its exact diff, every `pending` item with its
-question, and every other decision made on the author's behalf that changed a file's meaning.
-
-The run ends with that reply. The default branch is as it was before the run, and so is every file
-git does not track. Close the reply with the steps that are the author's, as commands they can copy:
-
-- to take the changes: `git -C <repo> merge --ff-only stocktake/<date>`. `--ff-only` refuses when
-  the default branch has moved since the branch was cut; `git -C <repo> merge stocktake/<date>`
-  then makes a merge commit
-- to drop them: `git -C <repo> branch -D stocktake/<date>`
-- each "for the author to apply" diff, with the file it belongs to
-
-Pending items carry into the next run's report as ordinary items. Publishing copies of the harness
-elsewhere stays with the author.
+Close the run with one reply: the path of `report.md`, the counts per group, and one line saying
+that the run changed none of the audited files and that each row's `change` is there for the
+author to make or to leave. The run ends with that reply; a later request from the author to make
+one of the changes is ordinary work in their session, not a step of this skill.
 
 ## Single-source use
 
-A sibling stocktake called alone runs this skill's Phases 2–5 with its own items: the same schema,
-the same report page, the same apply branch (`stocktake/<date>-<source>`). Phase 2 runs within the
-one source; `stocktake/<date>` in Phases 4–5 reads `stocktake/<date>-<source>`.
+A sibling stocktake called alone runs this skill's Phases 2–3 with its own items: the same schema
+and the same report. Phase 2 runs within the one source.
 
 ## Related
 
 - skill-stocktake / rules-stocktake / agent-stocktake / hook-stocktake / rules-distill /
   context-sync / repo-asset-stocktake — the sources; each owns its verdict rules and ledger
-- skill-writer (when installed) — its report path applies a skill item without the entry
-  confirmation and the read-through, which this skill's two decisions replace
 - generation-audit (when installed) — on a model-generation change it feeds evidence into the
   sources and uses this report for its own line fixes

@@ -76,8 +76,8 @@ For each surfaced asset, ask 1–3 refutation questions before committing a verd
 | Verdict | Meaning | Action |
 |---|---|---|
 | **Keep** | Consumer live and content meaningful | none |
-| **Update** | Consumer live but content stale or partly broken — refresh it, repair the trigger, fix the dead ref | mechanical fix inline (Phase 4); prose-heavy rewrites → hand to the user / a writing skill |
-| **Retire** | Consumer gone or content vestigial — the asset no longer earns its place | `git rm` (Phase 4) |
+| **Update** | Consumer live but content stale or partly broken — refresh it, repair the trigger, fix the dead ref | the mechanical fix, as a diff; a prose-heavy rewrite is named and left to the author |
+| **Retire** | Consumer gone or content vestigial — the asset no longer earns its place | removal of the asset |
 | **Merge into [X]** | Superseded by / duplicate of another asset | consolidate into X, then retire this |
 
 **Mandatory-surface rule.** Any asset whose tier-1 reachability is **zero** (0 invocation sites / all references dead / 0 inbound links) MUST be surfaced as at least a Retire candidate — reachability zero is never silently a Keep. Reachability — no invocation site, every reference dead — is a structural fact about the repo, not a behavioural one about the model.
@@ -94,20 +94,19 @@ One table, most-actionable first:
 
 Close with a one-line count — total assets, and how many Keep / Update / Retire / Merge — plus the delta since the previous audit if the ledger exists.
 
-## Phase 4 — Report and apply
+## Phase 4 — Report
 
 Turn every verdict into items (source `assets`) of the report contract in skill:
-`harness-stocktake` and hand them to it: one report, one approval from the author, application on
-a task branch in the audited repo, a completion report, and a branch the author merges. Called alone, this
-skill runs that contract's Phases 2–5 with its own items. The Reason-quality row text becomes the
-item's `reason`. Application, by verdict:
+`harness-stocktake` and hand them to it: one report, each item with its verdict, its reason and
+the change it proposes. Called alone, this skill runs that contract's Phases 2–3 with its own
+items. The Reason-quality row text becomes the
+item's `reason`. The `change`, by verdict:
 
-- **Retire** — `git rm` the asset; git history is the backup. An untracked asset has no such backup, so it goes to the completion report for the author. Record the decision via `decision-history` when the retirement encodes one worth recording.
-- **Update** — apply mechanical fixes (repair a broken `on:` trigger, fix a dead `uses:` / `run:` ref, delete a stale config key). A prose-heavy content rewrite (a runbook describing a changed process) goes to the completion report as pending for the user or a writing skill, rather than guessing the new content.
-- **Merge** — consolidate into the surviving asset, then `git rm` the absorbed one the same way.
+- **Retire** — the removal of the asset, and whether git tracks it (a tracked file keeps its history; an untracked one has no backup, and the item says so)
+- **Update** — the mechanical fix as a diff (repair a broken `on:` trigger, fix a dead `uses:` / `run:` ref, delete a stale config key). For a prose-heavy content rewrite (a runbook describing a changed process), name what is stale and leave the new content to the author rather than guessing it
+- **Merge** — what moves into the surviving asset, and the removal of the absorbed one
 
-Where skill `harness-stocktake` is not installed, show the same items as one table ordered
-Retire → Merge → Update → Keep, take one approval with the author's overrides, then apply.
+The run ends with the report. This skill edits and removes no asset: each change is the author's to make.
 
 ## Reason quality (required)
 
@@ -121,7 +120,7 @@ Every reason must stand alone — a reader who did not run the scan should under
 
 ## Ledger — `.repo-asset-stocktake.json`
 
-Persist verdicts so `changed` mode can carry them forward. Written inline via Read/Write — never a script. The ledger lives **inside the audited repo** at `REPO_DIR/.repo-asset-stocktake.json` (not under the skill folder) — one ledger per repo, so auditing multiple repos never clobbers a shared file and `changed` mode's `evaluated_at` is scoped to the repo it belongs to. Suggest adding it to the repo's ignore file if it should not be committed.
+A ledger holds an earlier audit's verdicts so `changed` mode can carry them forward. This edition reads one when it exists and writes none; without a ledger, `changed` runs as `full`. The ledger lives **inside the audited repo** at `REPO_DIR/.repo-asset-stocktake.json` (not under the skill folder) — one ledger per repo, so auditing multiple repos never clobbers a shared file and `changed` mode's `evaluated_at` is scoped to the repo it belongs to.
 
 ```json
 {
@@ -147,4 +146,3 @@ Persist verdicts so `changed` mode can carry them forward. Written inline via Re
 - **`refactor-clean`** — its Non-Code Assets sweep covers **code-consumed** data (files a program loads by glob/registry); its test is *structural* — whether any consumption edge exists at all. This skill covers **non-code-consumed** assets (tool / CI / human consumers) and judges *semantic value* — an asset can have a live edge and still be dead (a workflow that fires but no-ops). Structural deadness → refactor-clean; diminished value → here.
 - **`context-sync`** — audits the four documentation *roles* (CLAUDE.md / graph.jsonld / ADR / README) for placement overlap and freshness against code. Runbooks are the overlap zone — context-sync asks "is this doc in the right role and consistent with the code," this skill asks "does this doc still describe something that exists / earn its place at all."
 - **`skill-stocktake` / `rules-stocktake`** — the same stocktake pattern over a different asset class (installed skills / always-loaded rules). This skill is their sibling for a project repo's non-code assets.
-- **Your publish step** (the author's harness uses `harness-sync`) — syncs this `origin: shimo4228` skill to its public repo after edits.
