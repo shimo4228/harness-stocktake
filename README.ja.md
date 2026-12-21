@@ -118,6 +118,10 @@ GitHub では [harness-stocktake-action](https://github.com/shimo4228/harness-st
 
 `bench/time-to-first-item.sh` は、サンプルハーネスでインストールからレポートまでの流れを再現し、秒数とコストを記録します。
 
+### 2 つの版
+
+この repo は完全版です。冒頭のインストールコマンドで、補助スクリプト付きの skill が入ります。[`directory-edition/`](directory-edition/) は Anthropic の plugin ディレクトリに掲載する版です。ディレクトリはこの plugin を指示ファイルだけの形で掲載するので、同じ監査を 9 つの Markdown の skill にまとめてあり、スクリプト、利用回数の集計、URL の確認はなく、レポートは Markdown だけです。`scripts/build-directory-edition.py` が `skills/` からこの版を作り、`scripts/sync-from-local.sh` がそのビルドを呼ぶので、このフォルダは手で編集しません（`README.md` だけは手書きです）。
+
 </details>
 
 ## ライセンス

@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- `directory-edition/` is a second plugin folder for Anthropic's plugin directory: the same audits as nine Markdown skills with no scripts (`skill-health` is left out). The directory takes scripts, package files and frontmatter keys outside its list only from a Verified publisher, and refused the repository root for that reason. Without the scripts, usage counts and URL checks are marked unmeasured or `n/a`, the report is Markdown only, and there is no isolated run.
+- `scripts/build-directory-edition.py` builds that folder from `skills/` and stops when a passage it rewrites has changed; `scripts/sync-from-local.sh` runs it after a sync. The repository root, the full edition, is unchanged.
+
 ## 0.2.0 — 2026-11-02
 
 - `--project <repo>` publishes the same report form as a run on `~/.claude`: an Artifact page when the session has the Artifact tool, Markdown otherwise. It no longer always writes Markdown.
