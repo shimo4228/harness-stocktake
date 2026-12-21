@@ -160,7 +160,9 @@ Without Bash (the isolated run), Phase 3 ends at `crosscheck.json`: the caller r
 (`scripts/isolated-dry-run.sh` does).""",
         """This edition has no render script, so assemble the report from the run's files, not from memory:
 Read every `<run>/items-*.json` and `<run>/crosscheck.json`, then Write the two files below. Copy
-each item's text as its source wrote it; a `reason` or `change` is never reworded here.
+each item's text as its source wrote it; a `reason` or `change` is never reworded here. Do the
+assembly by hand with Read and Write: the steps below replace the script, so the run writes no
+helper script of its own.
 
 The report language is the language the operator writes to you in: `ja` for Japanese, `en`
 otherwise. Headings, group names and the closing paragraph are in it, and so are `reason`, `change`
