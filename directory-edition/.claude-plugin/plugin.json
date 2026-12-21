@@ -1,7 +1,7 @@
 {
   "name": "harness-stocktake",
   "displayName": "Harness Stocktake",
-  "description": "Audits your whole Claude Code harness (skills, rules, agents, hooks, CLAUDE.md, ADRs) for stale, contradictory or duplicated content and puts the findings in one report. The report's fixes wait for your approval. Start with /harness-stocktake:harness-stocktake --dry-run, which stops at the report.",
+  "description": "Audits your whole Claude Code harness (skills, rules, agents, hooks, CLAUDE.md, ADRs) for stale, contradictory or duplicated content and puts the findings in one report, each with the change it proposes. The run ends at the report, and acting on a finding is your step. Start with /harness-stocktake:harness-stocktake.",
   "version": "0.2.0",
   "author": {
     "name": "shimo4228",

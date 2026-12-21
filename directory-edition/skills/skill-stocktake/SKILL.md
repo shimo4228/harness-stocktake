@@ -1,6 +1,6 @@
 ---
 name: skill-stocktake
-description: "Audit the installed skills and decide which to keep, improve, merge or retire. Use when taking stock of the skill library (skill の棚卸し). For writing or revising one skill, use skill-writer."
+description: "Audit the installed skills and decide which to keep, improve, merge or retire. Use when taking stock of the skill library (skill の棚卸し)."
 license: MIT
 metadata:
   author: shimo4228
@@ -13,16 +13,15 @@ metadata:
 
 Evaluate installed skills and assign each a verdict: `Keep / Improve / Update / Retire /
 Merge`, plus `Out of scope` for skills this harness does not own (Phase 0). This skill
-does NOT do the improving — once it has a verdict, it **hands off to skill-writer (the
-improvement engine)**. That boundary is the point: stocktake is the quality gate,
-skill-writer is the fixer.
+does NOT do the improving: it ends at the verdict and the list of what to fix. That boundary is
+the point: stocktake is the quality gate, and the fixing is the author's.
 
 > Design note. Per-item quality/freshness and set-level existence/overlap are
 > different properties. Deterministic checks are code-owned and unconditional;
 > per-item judgment gets narrow, fresh contexts; set-level judgment gets a light
 > description sweep with targeted deep reads.
 
-**Roots.** `<harness>` below is the harness this audit covers: `~/.claude` by default, or a repository's `.claude/` when skill `harness-stocktake` runs in project mode (its Roots section maps the paths, names the evidence that is `n/a` there, and says which convention checks apply). The ledger `<ledger>` belongs to that harness: `${CLAUDE_SKILL_DIR}/results.json` when this skill's directory is inside `<harness>` (the harness carries its own copy of the skill), else `<harness>/stocktake/skill-stocktake.json` (an installed plugin, or project mode). Either way it is committed with the harness's other changes on the apply branch.
+**Roots.** `<harness>` below is the harness this audit covers: `~/.claude` by default, or a repository's `.claude/` when skill `harness-stocktake` runs in project mode (its Roots section maps the paths, names the evidence that is `n/a` there, and says which convention checks apply). The ledger `<ledger>` belongs to that harness: `${CLAUDE_SKILL_DIR}/results.json` when this skill's directory is inside `<harness>` (the harness carries its own copy of the skill), else `<harness>/stocktake/skill-stocktake.json` (an installed plugin, or project mode). This edition reads the ledger when one exists and writes none; without a ledger, `changed` runs as `full`.
 
 ## Modes (`$ARGUMENTS`)
 
@@ -50,16 +49,15 @@ Run BEFORE any LLM judgment. These checks never ride on per-item attention:
 2. **Ledger hygiene** — for every `<ledger>` entry: the path must exist on disk and
    the key must follow the canonical rule below. Dedup violations (same path under two
    keys → keep the canonical key, delete the duplicate). Entries whose path no longer
-   exists are removed (note them in the report as retired-from-disk). These fixes are written
-   with the ledger on the apply branch (Phase 5); before the author's approval the ledger file
-   stays as it is.
+   exists are removed (note them in the report as retired-from-disk). This edition writes no
+   ledger, so each of these fixes is an item of the report and the ledger file stays as it is.
 3. **Existence before judgment** — a skill that fails the existence check never reaches
    Phase 2. Do not let an LLM assign Keep to a file that is not there.
 4. **Ownership before judgment** — the same skill-health run reports `external`: skills
    whose directory is a symlink out of the skills root (a package manager's tree, a
    sibling checkout). **These do not get an Improve/Update verdict.** Record them as
-   `Out of scope` with the owner and real path in the reason, and route any real defect
-   **upstream** (issue / PR). A verdict here is not actionable — an edit lands in
+   `Out of scope` with the owner and real path in the reason, and say there that a real defect
+   belongs **upstream** (an issue or PR the author files). A verdict here is not actionable — an edit lands in
    someone else's tree, never reaches git, and disappears on their next upgrade
    (regression: [modem-dev/hunk#595](https://github.com/modem-dev/hunk/issues/595)).
    The check is fully structural (`is_symlink()`), so it belongs in code, never in
@@ -166,9 +164,9 @@ or part of a documented layer.
 
 **Stage 2 — verdict pressure-test (non-Keep candidates only).** Generate 1–3
 skill-specific atomic yes/no questions that try to **refute the draft verdict** before
-finalizing it. Answer each with one line of evidence (file read, path check, WebSearch).
+finalizing it. Answer each with one line of evidence (file read, path check, an installed CLI's own `--help`).
 A refuted defect → fall back toward Keep. A confirmed defect → the No answers become
-the concrete improvement list handed to skill-writer (Improve/Update) or the removal
+the item's fix list (Improve/Update) or the removal
 rationale (Retire).
 
 Evaluation is **holistic judgment, not a numeric rubric** — binary answers are evidence
@@ -282,32 +280,24 @@ Render a table: `Skill | ctx | 14d | last used | Verdict | Reason`, where `ctx` 
 use only** (`slash + invoke`). If the log is younger than 14 days, replace `14d` with
 its real span.
 
-## Phase 5 — Report and apply
+## Phase 5 — Report
 
 Turn every verdict into items (source `skills`) of the report contract in skill:
-`harness-stocktake` and hand them to it: one report, one approval from the author, application
-on a task branch, a completion report, and a branch the author merges. Called alone, this skill runs that
-contract's Phases 2–5 with its own items. Each item carries, by verdict:
+`harness-stocktake` and hand them to it: one report, each item with its verdict, its reason and
+the change it proposes. Called alone, this skill runs that contract's Phases 2–3 with its own
+items. Each item carries, by verdict:
 
 - **Retire / Merge / Retire-and-absorb**: `reason` = the specific defect and what covers the
   same need instead; `change` = the deletion, or the residue to move and its target; `impact` =
   dependent skills, rule pointers, MEMORY references
-- **Improve / Update**: `change` = the skill-writer intent packet (target skill, sections to
-  change, the No-answer list). Application runs skill-writer's report path; stocktake does not
-  do the improvement work itself
+- **Improve / Update**: `change` = the fix list (target skill, sections to change, the No-answer
+  list). Stocktake does not do the improvement work itself
 - **Keep / Out of scope**: `reason` only
 - **Many Retires for one reason** (a bundled pack of generic skills the repo's work never calls):
   one item, `targets` = every path, `evidence` = the count and two or three named examples
 
-Where skill `harness-stocktake` is not installed, show the same items as one table ordered
-Retire → Merge → Improve / Update → Keep, take one approval with the author's overrides, then
-apply.
-
-**Update the ledger** on the apply branch, in the same commit as the changes: Read
-`<ledger>` → merge this run's verdicts (an item the author skipped keeps its verdict with
-`"skipped": true`) → Write it back (`evaluated_at` = real UTC from
-`date -u +%Y-%m-%dT%H:%M:%SZ`). In `changed` mode, preserve the prior verdicts of skills you did
-not re-evaluate.
+The run ends with the report. This skill edits and deletes no skill: each change is the author's
+to make.
 
 ## Reason quality (required)
 
@@ -342,13 +332,11 @@ the **No answers from the binary screen / pressure-test** (question + one-line e
 }
 ```
 
-A ledger for verdict history and the last-audit timestamp only. Update it inline with
-Read/Write, not a script. One ledger per audited harness. Phase 0's hygiene rules (canonical keys, existing paths) are part of
-every write.
+A ledger for verdict history and the last-audit timestamp only, one per audited harness. This is
+the format of a ledger this edition may find and read. It writes none.
 
 ## Related
 
-- `skill-writer` — the improvement engine; hand off Improve/Update work to it.
 - `skill-health` — the deterministic structural layer (dangling references, ownership,
   the description-fold recipe).
 - `rules-stocktake` — the same audit for `<harness>/rules/` (residency cost instead of
@@ -364,7 +352,6 @@ every write.
   assets.
 - `llm-as-judge` — the generic judge design canon (binary screen → pressure-test →
   holistic named verdict, no aggregation); Phase 2 is its library-scale implementation.
-- Your publish step (the author's harness uses `harness-sync`) — use it to sync this skill to its public repo.
 
 ## References
 

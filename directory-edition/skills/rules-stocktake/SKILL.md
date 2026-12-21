@@ -25,13 +25,10 @@ instruction dilution.
 > reading every session?) and substrate absorption (does the harness or the conversation
 > already do this without the rule?).
 
-> Design note 2: unlike skill-stocktake, this skill **does** apply approved Improve/Update/
-> Merge edits itself instead of handing off. There is no improvement-engine skill for rules
-> (skill-writer's counterpart doesn't exist), and rule files are short — delegation
-> would be overengineering. The handoff exception is Demote (creating a new skill is
-> skill-writer's job).
+> Design note 2: this edition judges and proposes; it edits no rule. Because rules load every
+> session, each non-Keep item carries the exact edit, and making it is the author's step.
 
-**Roots.** `<harness>` below is the harness this audit covers: `~/.claude` by default, or a repository's `.claude/` when skill `harness-stocktake` runs in project mode (its Roots section maps the paths, names the evidence that is `n/a` there, and says which convention checks apply). The ledger `<ledger>` belongs to that harness: `${CLAUDE_SKILL_DIR}/results.json` when this skill's directory is inside `<harness>` (the harness carries its own copy of the skill), else `<harness>/stocktake/rules-stocktake.json` (an installed plugin, or project mode). Either way it is committed with the harness's other changes on the apply branch.
+**Roots.** `<harness>` below is the harness this audit covers: `~/.claude` by default, or a repository's `.claude/` when skill `harness-stocktake` runs in project mode (its Roots section maps the paths, names the evidence that is `n/a` there, and says which convention checks apply). The ledger `<ledger>` belongs to that harness: `${CLAUDE_SKILL_DIR}/results.json` when this skill's directory is inside `<harness>` (the harness carries its own copy of the skill), else `<harness>/stocktake/rules-stocktake.json` (an installed plugin, or project mode). This edition reads the ledger when one exists and writes none; without a ledger, `changed` runs as `full`.
 
 ## Modes (`$ARGUMENTS`)
 
@@ -68,8 +65,8 @@ judgment on what the findings mean → LLM, per the enumerate/decide split):
 - [ ] Every relative link between rule files resolves
 - [ ] Every rule file's line 1 carries `<!-- origin: X -->` (where the harness states this convention)
 - [ ] Every `rules/common/` file carries `<!-- rationale: ... -->` and
-  `<!-- review-when: ... -->` within its first 10 lines (when the harness has a lint script for
-  this — `<harness>/scripts/hooks/harness_lint.py` — run it and read its output instead of re-grepping)
+  `<!-- review-when: ... -->` within its first 10 lines (checked with Read / Grep: this edition
+  runs no script of the harness it audits)
 - [ ] `rules/README.md`'s table matches the actual file list (no missing, no phantom entries)
 
 A `skill-health` dangling-reference scan, when one has run, is ready-made evidence for the
@@ -119,7 +116,7 @@ that try to **refute the draft verdict** before finalizing it. **If the rule dec
 conditions captured at write time, which ad-hoc generation cannot recover.
 Ask "has trigger X fired — Yes/No" per declared trigger, then supplement with generated
 questions only if needed, each answered with one line
-of evidence (file read, path check, WebSearch, harness-doc check). For **Dissolve**
+of evidence (file read, path check). For **Dissolve**
 candidates one question is mandatory: *"Can the absorbing harness feature be named
 concretely — Yes/No"* — an absorption claim that cannot name its absorber is refuted.
 Keep-bound rules get no dynamic questions.
@@ -147,7 +144,7 @@ a number.
 |---------|---------|
 | Keep | Earns its residency: current, unique, dense |
 | Improve | Worth keeping, but needs tightening — for rules, Improve usually means *shorten* |
-| Update | Referenced technology is outdated (verify with WebSearch) |
+| Update | Referenced technology is outdated (shown from the files or an installed CLI's own output; a claim that rests on memory alone is marked unverified) |
 | Merge into [X] | Substantial overlap with another rule; name the target |
 | Demote to skill | Valuable content that doesn't earn per-session residency; move to the probabilistic trigger layer (the inverse of rules-distill), leaving a 1–3 line pointer in the rule (the task-tracking.md pointer pattern) |
 | Dissolve | Absorbed by the substrate (harness went native) or the conversation (internalized). Retirement by *success*, not defect — delete before it becomes a stale shadow overriding newer defaults, and record the why in an ADR |
@@ -167,40 +164,29 @@ Render a table: `Rule | Lines | Verdict | Reason`. Close with one line reporting
 total line count and its delta since the previous audit (`total_lines` in the ledger) —
 that delta is the input to the aggregate-residency-cost judgment next run.
 
-## Phase 4 — Report and apply
+## Phase 4 — Report
 
 Turn every verdict into items (source `rules`) of the report contract in skill:
-`harness-stocktake` and hand them to it: one report, one approval from the author, application
-on a task branch, a completion report, and a branch the author merges. Called alone, this skill runs that
-contract's Phases 2–5 with its own items. Because rules load every session, each non-Keep item
+`harness-stocktake` and hand them to it: one report, each item with its verdict, its reason and
+the change it proposes. Called alone, this skill runs that contract's Phases 2–3 with its own
+items. Because rules load every session, each non-Keep item
 shows the exact edit, not a summary. Each item carries, by verdict:
 
-- **Improve / Update / Merge**: `change` = the concrete edit as a diff. Application edits the rule
-  directly on the branch (Design note 2). If the edit changes the rule's reason-to-exist or expiry
-  conditions, the same diff refreshes its `rationale:` / `review-when:` comments
+- **Improve / Update / Merge**: `change` = the concrete edit as a diff. If the edit changes the
+  rule's reason-to-exist or expiry conditions, the same diff refreshes its `rationale:` /
+  `review-when:` comments
 - **Demote to skill**: `change` = the 1–3 line principle + ``skill: `name` `` pointer that stays,
-  and the skill-writer intent packet for what moves. Application creates the skill through
-  skill-writer's report path
+  and what the new skill has to hold for what moves
 - **Dissolve / Retire**: `reason` = the absorption evidence or defect and what covers the need
   instead (Dissolve: the named harness feature; Retire: the replacement rule/skill); `impact` =
-  other rules referencing it and the public repo copy. Application records a Dissolve's why via
-  `decision-history`
+  other rules referencing it and, when the setup publishes copies of its rules elsewhere, the copy
+  a change leaves stale
 - **Keep**: `reason` only
 
-Where skill `harness-stocktake` is not installed, show the same items as one table ordered
-Dissolve / Retire → Merge / Demote → Improve / Update → Keep, take one approval with the author's
-overrides, then apply.
+A change that adds, renames or removes a rule file names the `rules/README.md` row that goes with
+it (pairs with the Phase 1 consistency check).
 
-On the apply branch, in the same commit as the changes:
-
-- **Sync README.md**: any file added/renamed/removed → update the table row and its one-line
-  description (pairs with the Phase 1 consistency check).
-- **Update the ledger**: Read `<ledger>` → merge this run's verdicts (an item the author
-  skipped keeps its verdict with `"skipped": true`) → Write it back (`evaluated_at` = real UTC
-  from `date -u +%Y-%m-%dT%H:%M:%SZ`). In `changed` mode, preserve prior verdicts of rules not
-  re-evaluated.
-- **Public-copy note**: when the setup publishes copies of its rules elsewhere, retiring or editing
-  one leaves that copy stale — point the user at their publish step for the follow-up.
+The run ends with the report. This skill edits no rule: each change is the author's to make.
 
 ## Reason quality (required)
 
@@ -233,8 +219,8 @@ alone is banned. For non-Keep verdicts, cite the No answers (question + one-line
 Keys are directory-qualified stems (`common/planning`, `common/boundary`) so the schema
 survives nesting.
 `lines` / `total_lines` let `changed` mode rebuild the Phase 3 table
-and the aggregate judgment from carried-forward entries. Update inline with Read/Write,
-not a script. Created on the first run — do not pre-seed an empty file.
+and the aggregate judgment from carried-forward entries. This is the format of a ledger this
+edition may find and read. It writes none.
 
 ## Related
 
