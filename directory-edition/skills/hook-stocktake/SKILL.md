@@ -95,7 +95,7 @@ wired, orphaned, untested.
 
 Turn every verdict into items (source `hooks`) of the report contract in skill:
 `harness-stocktake` and hand them to it: one report, one approval from the author, application
-on a task branch, a completion report, an ff-only merge. Called alone, this skill runs that
+on a task branch, a completion report, and a branch the author merges. Called alone, this skill runs that
 contract's Phases 2–5 with its own items.
 
 - **Improve / Update / Merge**: `change` = the script diff and, when wiring changes, the

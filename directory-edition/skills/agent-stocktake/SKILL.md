@@ -58,13 +58,12 @@ would give wrong numbers rather than fewer ones.
 
 ### Step 1 — Gather the evidence (this edition has no evidence script)
 
-The full edition measures the corpus with a script that prints JSON. Here, gather each fact in
-the table with Read / Grep / Glob. A number is what the tool output shows, a candidate line is
-read back before it is cited, and a fact you cannot get that way is `n/a`, never an estimate.
-Where a later step names a JSON field or "the Step 1 JSON", it means the fact gathered here under
-that name.
+Gather each fact in the table with Read / Grep / Glob. A number is what the tool output shows, a
+candidate line is read back before it is cited, and a fact you cannot get that way is `n/a`, never
+an estimate. Where a later step names a JSON field or "the Step 1 JSON", it means the fact gathered
+here under that name.
 
-| Fact (its JSON field in the full edition) | How to gather it here |
+| Fact (the name later steps use) | How to gather it |
 |---|---|
 | `agents_total`, `desc_words` / `body_lines` / `total_desc_words` | Glob `<harness>/agents/*.md` for the total, then Read each file: the description's word count and the body's line count come from what Read shows. A count you could not take exactly is `n/a` |
 | `tools.items[].status` | each name on an agent's `tools:` line, checked against your own tool list: `builtin`, `mcp` (an `mcp__<server>__<tool>` name), or `unverified` when you cannot confirm it. **`unverified` is not "does not exist"**, and by itself it is not Update evidence |
@@ -236,7 +235,7 @@ input to the aggregate-residency judgment next run.
 
 Turn every verdict into items (source `agents`) of the report contract in skill:
 `harness-stocktake` and hand them to it: one report, one approval from the author, application
-on a task branch, a completion report, an ff-only merge. Called alone, this skill runs that
+on a task branch, a completion report, and a branch the author merges. Called alone, this skill runs that
 contract's Phases 2–5 with its own items. Each item carries, by verdict:
 
 - **Improve / Update / Merge**: `change` = the concrete edit as a diff; inversion edits show old

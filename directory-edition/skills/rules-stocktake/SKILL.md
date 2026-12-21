@@ -171,7 +171,7 @@ that delta is the input to the aggregate-residency-cost judgment next run.
 
 Turn every verdict into items (source `rules`) of the report contract in skill:
 `harness-stocktake` and hand them to it: one report, one approval from the author, application
-on a task branch, a completion report, an ff-only merge. Called alone, this skill runs that
+on a task branch, a completion report, and a branch the author merges. Called alone, this skill runs that
 contract's Phases 2–5 with its own items. Because rules load every session, each non-Keep item
 shows the exact edit, not a summary. Each item carries, by verdict:
 
