@@ -11,8 +11,10 @@
 # numbers, Herdr, Slack, launchd, triage-tick, a fixed ~/.claude/<subpath>
 # other than rules / agents / skills); the fix goes into the harness copy, not
 # here. Root files (README, LICENSE, CHANGELOG, examples/, bench/, docs/) and
-# the .claude-plugin/ manifests are never touched. The script never commits —
-# `git diff` in this repo is the review gate.
+# the .claude-plugin/ manifests are never touched. directory-edition/ (the
+# instructions-only plugin folder listed in the plugin directory) is rebuilt from
+# the synced skills by scripts/build-directory-edition.py. The script never
+# commits — `git diff` in this repo is the review gate.
 #
 # Usage:
 #   scripts/sync-from-local.sh --dry-run   # report differences only
@@ -227,5 +229,18 @@ for t in "${SUBTREES[@]}"; do
 done
 cp -R "$STAGING"/. "$TARGET_DIR"/
 
+# --- rebuild the plugin-directory edition from the synced skills ---
+# The build rewrites the passages that run a bundled script and stops when one of
+# them changed in the harness. skills/ is already applied at that point: update the
+# entry the build names (REPLACEMENTS in the build script) and run the build again,
+# so the two editions are committed together.
+rc=0
+if ! python3 -I "$TARGET_DIR/scripts/build-directory-edition.py"; then
+  echo "WARN: directory-edition/ was not rebuilt. Fix the entry named above, then run" >&2
+  echo "      scripts/build-directory-edition.py before committing." >&2
+  rc=1
+fi
+
 echo "# APPLIED (origin: $ORIGIN). Review before committing:"
 git -C "$TARGET_DIR" status --short
+exit "$rc"

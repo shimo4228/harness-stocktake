@@ -119,6 +119,10 @@ Measured 2026-11-01 on Claude Code 2.1.316 with Opus, on public harnesses cloned
 
 `bench/time-to-first-item.sh` reproduces the install-to-report path on the sample harness and records seconds and cost.
 
+### Two editions
+
+This repository is the full edition: the install line at the top gives you the skills with their helper scripts. [`directory-edition/`](directory-edition/) is the edition listed in Anthropic's plugin directory, which lists this plugin as instruction files only: the same audits as nine Markdown skills, with no scripts, no usage counts or URL checks, and a Markdown report only. `scripts/build-directory-edition.py` builds it from `skills/`, and `scripts/sync-from-local.sh` runs that build, so the folder is never edited by hand (its `README.md` is the exception).
+
 </details>
 
 ## License
