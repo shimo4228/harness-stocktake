@@ -4,6 +4,7 @@
 
 - `directory-edition/` is a second plugin folder for Anthropic's plugin directory: the same audits as nine Markdown skills with no scripts (`skill-health` is left out). The directory takes scripts, package files and frontmatter keys outside its list only from a Verified publisher, and refused the repository root for that reason. Without the scripts, usage counts and URL checks are marked unmeasured or `n/a`, the report is Markdown only, and there is no isolated run.
 - `scripts/build-directory-edition.py` builds that folder from `skills/` and stops when a passage it rewrites has changed; `scripts/sync-from-local.sh` runs it after a sync. The repository root, the full edition, is unchanged.
+- The READMEs and the listing description say what the skills do instead of promising more: the branch is merged (fast-forward only) on your go-ahead, not left for you to merge; a dry run writes its run folder, not one file; the directory edition's README lists the commands, web searches and child sessions a run can start. In the directory edition, `context-sync` run alone now proposes its edits and applies them after one approval, and `skill-writer` leaves publishing to the author.
 
 ## 0.2.0 — 2026-11-02
 
